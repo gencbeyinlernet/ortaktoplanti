@@ -109,7 +109,125 @@ h1 span { color: var(--gold) }
 }
 .primary:hover { background: #ffda9b }
 .primary span { font: 22px/1 Arial }
-.intro .primary { margin-top: 27px }
+.introActions, .guideHeader, .guideFooter, .rolePicker, .rolePicker label {
+  display: flex;
+  align-items: center;
+}
+.introActions, .guideFooter {
+  gap: 28px;
+  margin-top: 27px;
+  font-size: .95rem;
+  font-weight: 700;
+}
+.introActions a + a { padding-block: 10px }
+.introActions a + a:hover { color: var(--gold) }
+.introActions a + a span { margin-left: 6px; font-family: Arial }
+.guide {
+  padding: 48px 0 32px;
+  background: linear-gradient(#faf6ec, #fffcf7 65%);
+  border-bottom: 1px solid #e5e0d7;
+}
+.guideHeader { justify-content: space-between; gap: 16px }
+.guide .eyebrow { color: #93611b; margin-bottom: 10px }
+.rolePicker {
+  border: 1px solid #e4dece;
+  border-radius: 30px;
+  background: white;
+  padding: 4px;
+}
+.rolePicker label {
+  gap: 8px;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 19px;
+  justify-content: center;
+  border-radius: 24px;
+  cursor: pointer;
+}
+.rolePicker input {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #94a1ab;
+}
+.rolePicker input:checked {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.rolePicker label:has(:checked) { background: var(--ink); color: white }
+.rolePicker label:focus-within { outline: 2px solid #3b9ab9; outline-offset: 2px }
+.steps {
+  --size: 112px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  list-style: none;
+  margin: 30px -14px 0;
+  padding: 0;
+}
+.steps li { position: relative; padding: 0 14px; text-align: center }
+.stepArt {
+  width: var(--size);
+  height: var(--size);
+  margin: 0 auto 12px;
+  background: url(art/roadmap.webp) 0 0 / 200% 200%;
+  filter: drop-shadow(0 6px 5px #5b3d161c);
+}
+.steps li:nth-child(2) .stepArt { background-position: 100% 0 }
+.steps li:nth-child(3) .stepArt { background-position: 0 100% }
+.steps li:nth-child(4) .stepArt { background-position: 100% 100% }
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--size) / 2);
+  left: calc(50% + var(--size) / 2 + 12px);
+  width: calc(100% - var(--size) - 24px);
+  height: 2px;
+  background: repeating-linear-gradient(90deg,#cca667 0 5px,transparent 5px 11px);
+}
+.steps li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--size) / 2 - 3px);
+  left: calc(150% - var(--size) / 2 - 20px);
+  width: 7px;
+  height: 7px;
+  border: solid #b9853a;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.steps p, .questions p { color: var(--muted); font-size: .92rem; margin-top: 9px }
+.guideFooter { justify-content: center; margin: 28px auto }
+.guideFooter .primary { background: var(--ink); color: white }
+.guideFooter .primary:hover { background: #164954 }
+.guideFooter .primary span { color: var(--gold) }
+.calendarLink { font-weight: 750; color: #136464; padding-block: 10px }
+.calendarLink:hover { text-decoration: underline }
+.questions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 6%;
+  border-top: 1px solid #e4dece;
+  padding-top: 12px;
+}
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+  font-size: .92rem;
+  font-weight: 750;
+}
+.questions summary::-webkit-details-marker { display: none }
+.questions summary::after { content: "+"; font: 22px/1 Arial; color: #186b70 }
+.questions details[open] summary::after { content: "−" }
+.questions p { margin: 0 0 12px }
 #odalar { padding: 44px 0 80px }
 .toolbar { gap: 12px }
 .toolbar h2 { display: flex; gap: 14px; align-items: center }
@@ -242,6 +360,15 @@ input, select, textarea {
   .intro p { font-size: .96rem }
   .eyebrow { font-size: .66rem }
   .toolbar h2 { font-size: 2rem }
+  .guideHeader { flex-direction: column; text-align: center }
+  .guideHeader .eyebrow { justify-content: center }
+  .guideHeader .eyebrow::before { display: none }
+  .steps { --size: 86px; margin-inline: -8px }
+  .steps li { padding-inline: 8px }
+  .steps h3 { font-size: 1rem }
+  .steps p { font-size: .88rem }
+  .introActions { gap: 15px; font-size: .86rem }
+  .introActions .primary { padding: 10px 14px; gap: 10px; font-size: inherit }
 }
 @media (max-width:700px) {
   .bar { flex-wrap: wrap; padding: 14px 0 10px; gap: 9px }
@@ -255,7 +382,45 @@ input, select, textarea {
   .heroImage { position: static; width: min(114%,475px); transform: none; margin: -16px 0 -8px }
   .intro { padding: 35px 0 0; width: 100%; text-align: center; z-index: 1 }
   .intro p { max-width: 410px; width: 98%; margin: auto }
-  .intro .primary { margin: 21px auto 0; padding: 10px 18px }
+  .introActions, .guideFooter {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: .85rem;
+    margin-top: 21px;
+  }
+  .guide { padding: 34px 0 18px }
+  .guide h2 { font-size: clamp(1.65rem,7.5vw,2.1rem) }
+  .guideHeader { gap: 20px }
+  .rolePicker label { padding: 8px 14px; font-size: .84rem }
+  .steps { --size: clamp(58px,17vw,84px); display: block; margin: 26px 0 0 }
+  .steps li {
+    display: grid;
+    grid-template-columns: var(--size) 1fr;
+    text-align: left;
+    gap: 14px;
+    padding: 0;
+  }
+  .steps li:not(:last-child) { padding-bottom: 24px }
+  .steps li:not(:last-child)::after {
+    top: calc(var(--size) + 6px);
+    left: calc(var(--size) / 2);
+    bottom: 8px;
+    width: 2px;
+    height: auto;
+    background: repeating-linear-gradient(#cca667 0 5px, transparent 5px 11px);
+  }
+  .steps li:not(:last-child)::before {
+    top: auto;
+    bottom: 8px;
+    left: calc(var(--size) / 2 - 3.5px);
+    transform: rotate(135deg);
+  }
+  .steps h3 { font-size: 1.04rem }
+  .steps p { margin-top: 5px; font-size: .91rem }
+  .guideFooter .primary { font-size: inherit; gap: 8px; padding: 11px 14px }
+  .guideFooter { margin-bottom: 18px }
+  .questions { grid-template-columns: 1fr }
   .eyebrow { justify-content: center }
   .eyebrow::before { display: none }
   h1 { font-size: clamp(2.45rem,10.6vw,3.6rem); margin: 14px 0 }

@@ -152,6 +152,15 @@ function showMembers(detail, roomTitle) {
   members.append(node("h3", "Katılımcılar (" + detail.names.length + ")"), node("p", detail.names.join(", ")));
 }
 
+function updateGuide() {
+  const role = $('input[name="path"]:checked').value;
+  for (const section of document.querySelectorAll("[data-path]")) {
+    section.hidden = section.dataset.path !== role;
+  }
+}
+$(".rolePicker").onchange = updateGuide;
+window.addEventListener("pageshow", updateGuide);
+
 function updateFields() {
   const teacher = $("#role").value === "teacher";
   $("#teacherFields").hidden = !teacher;
@@ -163,7 +172,8 @@ function updateFields() {
   $("#result").textContent = "";
 }
 
-async function openRoom(room, confirmation = "") {
+async function openRoom(room, submittedRole) {
+  const confirmation = submittedRole ? "Başvurunuz alındı." : "";
   const session = { id: room.id };
   currentRoom = session;
   setArt($("#roomArt"), room.art);
@@ -172,9 +182,16 @@ async function openRoom(room, confirmation = "") {
   $("#description").textContent = room.description || "";
   $("#members").replaceChildren();
   $("#schedule").textContent = "";
+  $("#nextStep").hidden = !submittedRole;
+  if (submittedRole) {
+    $("#nextStep").textContent = submittedRole === "teacher"
+      ? "Katılımcılar artık sizi seçebilir. Eğitimi vermek üzere seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz."
+      : "Tercihiniz kaydedildi. Eğitim tarihi kesinleştiğinde bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
+  }
   $("#retry").hidden = true;
   form.hidden = true;
   form.reset();
+  $("#role").value = $('input[name="path"]:checked').value;
   for (const control of form.elements) control.disabled = false;
   $("#state").textContent = confirmation || "Başvuru durumu kontrol ediliyor…";
   if (!dialog.open) dialog.showModal();
@@ -217,9 +234,7 @@ dialog.onclose = () => {
 for (const button of document.querySelectorAll(".close")) {
   button.onclick = () => button.closest("dialog").close();
 }
-$("#helpButton").onclick = () => $("#help").showModal();
-$("#explore").onclick = () => $("#help").close();
-$("#calendarButton").onclick = async () => {
+async function showCalendar() {
   $("#calendar").showModal();
   const events = $("#events");
   events.textContent = "Takvim yükleniyor…";
@@ -235,7 +250,9 @@ $("#calendarButton").onclick = async () => {
     };
     events.append(button);
   }
-};
+}
+$("#calendarButton").onclick = showCalendar;
+$(".calendarLink").onclick = showCalendar;
 
 // Excel ve Google E-Tablolar hücrelerine sığacak bir profil resmi üret.
 async function profilePhoto(file) {
@@ -273,7 +290,8 @@ form.onsubmit = async event => {
   event.preventDefault();
   if (form.hidden || $("#submit").disabled || !currentRoom) return;
   const session = currentRoom;
-  const teacher = $("#role").value === "teacher";
+  const role = $("#role").value;
+  const teacher = role === "teacher";
   const file = teacher ? $("#photo").files[0] : null;
   const application = {
     rid: session.id,
@@ -291,7 +309,7 @@ form.onsubmit = async event => {
     await rpc("apply_room", application);
     if (currentRoom !== session || !dialog.open) return;
     const room = rooms.find(item => item.id === session.id);
-    await openRoom(room, "Başvurunuz alındı.");
+    await openRoom(room, role);
   } catch (error) {
     if (currentRoom !== session) return;
     controls.forEach(control => control.disabled = false);
