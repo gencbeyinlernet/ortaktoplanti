@@ -170,7 +170,9 @@ footer .wrap { padding: 32px 0; gap: 30px; font-size: .86rem; color: #d1dce6 }
 footer a { white-space: nowrap; color: var(--gold) }
 dialog {
   width: min(94vw,575px);
+  max-height: 90vh;
   max-height: 90dvh;
+  overflow: auto;
   padding: 0;
   border: 0;
   border-radius: 20px;
@@ -191,7 +193,7 @@ dialog::backdrop { background: #02101fd1; backdrop-filter: blur(5px) }
   background: #071929da;
   font: 24px/1 Arial;
 }
-dialog h2 { font-size: 1.95rem; margin: 8px 0 14px }
+dialog h2 { font-size: 1.95rem; margin: 8px 0 14px; overflow-wrap: anywhere }
 dialog.body h2 { margin-right: 36px }
 dialog h3 { margin: 20px 0 8px }
 dialog p, #schedule { font-size: .94rem; color: var(--muted); margin: 10px 0 }
@@ -206,7 +208,7 @@ dialog .primary { margin-top: 20px }
 #state, #result, #schedule { font-weight: 700; color: #126368 }
 #members, #events { overflow-wrap: anywhere }
 .teacher { gap: 14px; margin: 12px 0 }
-.teacher img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover }
+.teacher img { flex: none; width: 54px; height: 54px; border-radius: 50%; object-fit: cover }
 .teacher p { margin: 0 }
 form { border-top: 1px solid var(--line); margin-top: 20px }
 label { display: block; font-weight: 700; font-size: .88rem; margin: 15px 0 }
@@ -245,6 +247,7 @@ input, select, textarea {
   .bar { flex-wrap: wrap; padding: 14px 0 10px; gap: 9px }
   .brand { margin: auto }
   nav { width: 100%; justify-content: space-around; font-size: .8rem; gap: 6px }
+  nav a, nav button, #filters button { display: grid; place-content: center; min-height: 44px }
   nav > a { display: block }
   #helpButton { border: none; padding: 6px 0; gap: 5px }
   #helpButton span { display: none }
@@ -264,7 +267,30 @@ input, select, textarea {
   #filters button { font-size: .8rem; padding: 7px 12px }
   #cards { gap: 16px }
   .cardAction { flex-wrap: wrap; padding: 10px 0 }
-  .body { padding: 22px }
+  .body { padding: 20px }
+  dialog { max-height: 96dvh; border-radius: 16px }
+  .close { width: 44px; height: 44px }
+  #room .close {
+    position: sticky;
+    display: block;
+    top: 10px;
+    margin: 0 10px -44px auto;
+    box-shadow: 0 1px 5px #0002;
+  }
+  #roomArt { height: 112px }
+  #roomArt::before { max-width: 160px }
+  #room .body { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
+  #room h2 { padding-right: 28px }
+  #submit { width: 100%; min-height: 48px }
+  #photo { padding: 6px; overflow: hidden }
+  #photo::file-selector-button {
+    background: var(--ink);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 10px;
+    margin-right: 8px;
+  }
   dialog h2 { font-size: 1.65rem }
 }
 @media (max-width:540px) {

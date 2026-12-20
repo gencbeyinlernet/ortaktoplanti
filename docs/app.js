@@ -127,7 +127,7 @@ async function loadRooms() {
   renderCards();
 }
 
-function showMembers(detail) {
+function showMembers(detail, roomTitle) {
   teachers = detail.teachers;
   const members = $("#members");
   members.replaceChildren(node("h3", "Eğitmenler"));
@@ -140,10 +140,13 @@ function showMembers(detail) {
     photo.alt = "";
     photo.src = teacher.photo;
     const caption = node("div");
-    caption.append(node("strong", teacher.name), node("p", teacher.course));
+    const customCourse = teacher.course && teacher.course !== roomTitle;
+    caption.append(node("strong", teacher.name));
+    if (customCourse) caption.append(node("p", teacher.course));
     row.append(photo, caption);
     members.append(row);
-    choice.add(new Option(teacher.name + " · " + teacher.course, teacher.id));
+    const label = customCourse ? teacher.name + " · " + teacher.course : teacher.name;
+    choice.add(new Option(label, teacher.id));
   }
   if (!teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
   members.append(node("h3", "Katılımcılar (" + detail.names.length + ")"), node("p", detail.names.join(", ")));
@@ -152,7 +155,6 @@ function showMembers(detail) {
 function updateFields() {
   const teacher = $("#role").value === "teacher";
   $("#teacherFields").hidden = !teacher;
-  $("#course").disabled = !teacher;
   $("#photo").disabled = !teacher;
   $("#choiceLabel").hidden = teacher || !teachers.length;
   $("#choice").disabled = teacher || !teachers.length;
@@ -185,12 +187,13 @@ async function openRoom(room, confirmation = "") {
     $("#retry").hidden = !loadError;
     return;
   }
+  session.title = active.title;
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
   try {
     const detail = await rpc("room_detail", {rid: active.id});
     if (currentRoom !== session) return;
-    showMembers(detail);
+    showMembers(detail, active.title);
     $("#state").textContent = confirmation;
     form.hidden = Boolean(confirmation);
     updateFields();
@@ -236,13 +239,18 @@ $("#calendarButton").onclick = async () => {
 
 // Excel ve Google E-Tablolar hücrelerine sığacak bir profil resmi üret.
 async function profilePhoto(file) {
-  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 10000000) {
-    throw Error("En fazla 10 MB boyutunda JPEG veya PNG seçin.");
+  if (file.size > 10000000) {
+    throw Error("En fazla 10 MB boyutunda bir fotoğraf seçin.");
+  }
+  if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(file.type)) {
+    throw Error("JPEG, PNG, WebP, HEIC veya HEIF biçiminde bir fotoğraf seçin.");
   }
   const img = new Image();
   img.src = URL.createObjectURL(file);
   try {
-    await img.decode();
+    await img.decode().catch(() => {
+      throw Error("Fotoğraf bu tarayıcıda açılamadı. JPEG veya PNG biçiminde bir fotoğraf seçin.");
+    });
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 180 / Math.max(img.width, img.height));
     canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -271,7 +279,7 @@ form.onsubmit = async event => {
     rid: session.id,
     person: $("#fullname").value.trim(),
     mail: $("#email").value.trim(),
-    course_name: teacher ? $("#course").value.trim() : null,
+    course_name: teacher ? session.title : null,
     choice: teacher ? null : $("#choice").value,
     picture: null
   };

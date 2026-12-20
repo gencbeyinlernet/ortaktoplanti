@@ -6,10 +6,10 @@
   <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Ortak Teknoloji Eğitim Odaları • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="config.js"></script>
   <script defer src="rooms.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <header>
@@ -27,9 +27,9 @@
       <div class="wrap">
         <img class="heroImage" src="art/book.webp" alt="" fetchpriority="high">
         <div class="intro">
-          <div class="eyebrow">Ücretsiz eğitim programı</div>
+          <div class="eyebrow">Ücretsiz teknoloji buluşması</div>
           <h1>Ortak Teknoloji<br><span>Eğitim Odaları</span></h1>
-          <p>Birlikte öğrenmek ve deneyimlerinizi paylaşmak için eğitmen veya katılımcı olarak aramıza katılın.</p>
+          <p>Türkiye Proje Tabanlı Eğitim Topluluğu olarak bu ücretsiz etkinlikte eğitmenleri ve katılımcıları bir araya getiriyoruz. Amacımız birlikte öğrenmek, deneyimlerimizi paylaşmak ve yeni projeler için fikir alışverişinde bulunmak.</p>
           <a class="primary" href="#odalar">Odaları keşfet <span aria-hidden="true">↓</span></a>
         </div>
       </div>
@@ -59,24 +59,23 @@
       <div id="schedule"></div>
       <p id="state" role="status"></p>
       <button id="retry" class="secondary" hidden>Yeniden dene</button>
-      <div id="members"></div>
       <form hidden>
         <h3>Ücretsiz başvuru</h3>
         <label>Başvuru türü
           <select id="role"><option value="member">Katılımcı</option><option value="teacher">Eğitmen</option></select>
         </label>
         <label>Ad soyad<input id="fullname" required minlength="2" maxlength="90" autocomplete="name"></label>
-        <label>E-posta<input id="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label>E-posta<input id="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
         <div id="teacherFields">
-          <label>Eğitim adı<input id="course" required maxlength="120"></label>
-          <label>Profil fotoğrafı (JPEG veya PNG, en fazla 10 MB)<input type="file" required id="photo" accept="image/jpeg,image/png"></label>
+          <label>Profil fotoğrafı (en fazla 10 MB)<input type="file" required id="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
         </div>
         <label id="choiceLabel">Tercih ettiğiniz eğitmen<select required id="choice"></select></label>
         <p id="pending">Katılımcı başvuruları ilk eğitmen kaydolduğunda açılacak.</p>
-        <p class="privacy">Adınız ve soyadınız odada görünür. Eğitmenlerin fotoğrafı ve eğitim adı da yayımlanır. E-postanız ve tercihiniz yalnızca organizatöre görünür.</p>
+        <p class="privacy">Adınız ve soyadınız odada görünür. Eğitmenlerin profil fotoğrafları da yayımlanır. E-postanız ve tercihiniz yalnızca organizatöre görünür.</p>
         <button id="submit" class="primary">Başvuruyu gönder</button>
         <p id="result" role="status"></p>
       </form>
+      <div id="members"></div>
     </div>
   </dialog>
   <dialog id="help" class="body" aria-labelledby="helpTitle">
@@ -86,7 +85,7 @@
     <h3>Katılımcı olarak</h3>
     <p>İlgilendiğiniz odayı açın. Başvuru türünden Katılımcı’yı seçin, adınızı ve e-postanızı girin. Tercih ettiğiniz eğitmeni seçip başvurunuzu gönderin.</p>
     <h3>Eğitmen olarak</h3>
-    <p>Odanızda Eğitmen’i seçin. Adınızı, e-postanızı ve eğitim adını girip profil fotoğrafınızı yükleyin.</p>
+    <p>Odanızda Eğitmen’i seçin. Adınızı, soyadınızı ve e-posta adresinizi girip profil fotoğrafınızı yükleyin.</p>
     <p>Başvurular oda bazında açılır. Katılımcılar, odaya bir eğitmen başvurduktan sonra tercih yapabilir. Tarihler kesinleştiğinde Eğitim Takvimi’nde yer alır.</p>
     <a class="primary" href="#odalar" id="explore">Odaları keşfet ↓</a>
   </dialog>
