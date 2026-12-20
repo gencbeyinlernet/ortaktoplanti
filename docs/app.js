@@ -5,14 +5,19 @@ let rooms=[], room, teachers=[];
 function node(tag,value){const e=document.createElement(tag);e.textContent=value;return e}
 async function rpc(name,data={}){
  if (settings.scriptUrl) {
-   const response = await fetch(settings.scriptUrl, {
-     method: "POST",
-     headers: {"Content-Type": "text/plain;charset=utf-8"},
-     body: JSON.stringify({action: name, ...data}),
-     credentials: "omit"
-   });
-   if (!response.ok) throw Error("Google E-Tablolar bağlantısı kurulamadı.");
-   const result = await response.json();
+   let result;
+   try {
+     const response = await fetch(settings.scriptUrl, {
+       method: "POST",
+       headers: {"Content-Type": "text/plain;charset=utf-8"},
+       body: JSON.stringify({action: name, ...data}),
+       credentials: "omit"
+     });
+     if (!response.ok) throw Error(response.statusText);
+     result = await response.json();
+   } catch {
+     throw Error("Başvuru sistemine ulaşılamadı. Lütfen sayfayı yenileyin.");
+   }
    if (result.error) throw Error(result.error);
    return result.data;
  }
@@ -21,6 +26,7 @@ async function rpc(name,data={}){
  return response.status===204?null:response.text().then(t=>t?JSON.parse(t):null);
 }
 async function init(){try{
+ if (live) $("#status").textContent = "Eğitim odaları yükleniyor…";
  rooms=live?await rpc("room_list"):demo;
  $("#status").textContent=live?(rooms.length?"Katılmak istediğiniz odayı seçin.":"Şu anda başvuruya açık oda bulunmuyor."):"Örnek odalar · Ders başlıkları kesinleştiğinde başvurular açılacaktır.";
  rooms.forEach((r,i)=>{const card=node("article",""),art=node("div",["✳","⌘","◈"][i%3]);art.className="art";art.style.setProperty("--color",["#316861","#8b6048","#514f73"][i%3]);const b=node("button","Odayı incele →");b.onclick=()=>openRoom(r);card.append(art,node("small","ÜCRETSİZ EĞİTİM"),node("h3",r.title),b);$("#cards").append(card)});
