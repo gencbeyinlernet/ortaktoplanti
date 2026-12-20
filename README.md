@@ -1,6 +1,14 @@
 # Ortak Teknoloji Eğitim Odaları
-GitHub Pages kaynağı: main dalı, /docs. Önizleme: python3 -m http.server 3000 --directory docs
-## Gerçek başvuruları açma
+GitHub Pages, main dalının kökünden docs/ klasörüne yönlendirir.
+
+## Google E-Tablolar ile başvuruları açma
+
+1. Özel e-tabloda Uzantılar → Apps Komut Dosyası menüsünü açın. [Kurulum sayfasındaki adımları izleyin](https://gencbeyinlernet.github.io/ortaktoplanti/docs/kurulum.html).
+2. Dağıtımın /exec ile biten adresini docs/config.js içindeki scriptUrl alanına yazıp main dalına gönderin. Bağlantı ve açık oda yokken başvurular kapalıdır.
+3. Odalar sekmesinde yeni ders için benzersiz bir oda kodu ve başlık girin. Kullanılmış kodları değiştirmeyin. Takvim ve Açık sütunları sitede duyuru ve kayıt durumunu belirler.
+4. Eğitmenler sekmesinde tercih sayılarını görebilirsiniz. Yedek almak için Dosya → İndir → Microsoft Excel (.xlsx) seçin. E-tabloyu ve indirilen dosyayı gizli tutun.
+
+## Alternatif Supabase kurulumu
 1. Supabase projesinde database.sql dosyasını SQL Editor ile bir kez çalıştırın. education şemasını API'ye açmayın.
 2. Her kesinleşen ders için SQL Editor içinde örneğin `insert into education.rooms(title) values ('Ders başlığı');` çalıştırın.
 3. docs/config.js içinde projenin HTTPS URL'sini (sonunda / olmadan) ve publishable anahtarını girin. Service role anahtarını kullanmayın. Değişikliği main dalına gönderin.

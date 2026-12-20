@@ -1,1 +1,1 @@
-window.settings = { url: "", key: "" };
+window.settings = { scriptUrl: "", url: "", key: "" };
