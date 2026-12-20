@@ -1,4 +1,5 @@
 // Ortak Teknoloji • Google E-Tablolar > Uzantılar > Apps Komut Dosyası
+const KONTENJAN = 100;
 const basliklar = {
   'Odalar': ['Oda kodu', 'Başlık', 'Takvim', 'Açık'],
   'Eğitmenler': ['Eğitmen kodu', 'Oda kodu', 'Ad soyad', 'E-posta', 'Eğitim adı', 'Tercih sayısı', 'Kayıt zamanı', 'Fotoğraf'],
@@ -50,6 +51,18 @@ function satirlar_(sayfa) {
   return sayfa.getRange(2, 1, n, basliklar[sayfa.getName()].length).getDisplayValues();
 }
 
+// Kartlar için yalnızca oda kodu sütununu oku.
+function basvuruSayilari_(sayfa) {
+  const sayilar = new Map();
+  const n = sayfa.getLastRow() - 1;
+  if (n > 0) {
+    for (const [id] of sayfa.getRange(2, 2, n, 1).getDisplayValues()) {
+      if (id) sayilar.set(id, (sayilar.get(id) || 0) + 1);
+    }
+  }
+  return sayilar;
+}
+
 function odalar_(kitap) {
   const sayfa = sayfa_(kitap, 'Odalar');
   const satirlar = satirlar_(sayfa);
@@ -80,7 +93,22 @@ function islem_(istek) {
   const tablo = PropertiesService.getScriptProperties().getProperty('TABLO');
   const kitap = SpreadsheetApp.openById(tablo);
   const odalar = odalar_(kitap);
-  if (istek.action === 'room_list') return {data: odalar};
+  if (istek.action === 'room_list') {
+    const katilim = basvuruSayilari_(sayfa_(kitap, 'Katılımcılar'));
+    const egitim = basvuruSayilari_(sayfa_(kitap, 'Eğitmenler'));
+    // Kapalı katalog odaları için de yalnızca toplamları göster.
+    if (Array.isArray(istek.catalogIds)) {
+      const acik = new Set(odalar.map(o => o.id));
+      for (const id of new Set(istek.catalogIds)) {
+        if (typeof id === 'string' && !acik.has(id)) odalar.push({id, open: false});
+      }
+    }
+    return {data: odalar.map(oda => ({
+      ...oda,
+      memberCount: katilim.get(oda.id) || 0,
+      teacherCount: egitim.get(oda.id) || 0
+    }))};
+  }
   const oda = odalar.find(o => o.id === istek.rid);
   if (!oda) return {error: 'Bu oda başvurulara kapalı.'};
 
@@ -116,6 +144,10 @@ function islem_(istek) {
     const sayim = '=COUNTIF(\'Katılımcılar\'!F:F;INDIRECT("A"&ROW()))';
     egitmenSayfasi.appendRow([Utilities.getUuid(), oda.id, ad, posta, ders, sayim, new Date(), resim]);
   } else {
+    // doPost bu sayımı ve kaydı aynı kilit altında tutar.
+    if (katilimcilar.length >= KONTENJAN) {
+      return {code: 'ROOM_FULL', error: 'Bu odanın katılımcı kontenjanı doldu.'};
+    }
     const secim = egitmenler.find(r => r[0] && r[0] === istek.choice);
     if (!secim) return {error: 'Bu odadan bir eğitmen seçin.'};
     katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, secim[2], secim[0]]);

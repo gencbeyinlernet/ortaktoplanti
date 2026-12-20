@@ -3,10 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Google E-Tablolar kurulumu • Ortak Teknoloji</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <style>
 main { max-width: 700px; margin: 5vh auto; padding: 24px }
 li { margin: 14px 0 }
+#guncelle { scroll-margin-top: 160px }
+summary { cursor: pointer; font-weight: bold; margin: 18px 0 }
 textarea { width:100%; height:160px; font:13px monospace }
 </style>
 <main>
@@ -15,6 +17,19 @@ textarea { width:100%; height:160px; font:13px monospace }
   <p>Başvuruları tutacağınız e-tabloda <strong>Uzantılar → Apps Komut Dosyası</strong> seçeneğini açın. E-tabloyu yalnızca siz görebilmelisiniz.</p>
   <button class="primary" disabled>Kodu kopyala</button>
   <p role="status">Kod yükleniyor…</p>
+  <section id="guncelle">
+    <h3>Mevcut başvuru sistemini güncelleyin</h3>
+    <p>Bu güncelleme oda sayılarını tek seferde getirir. Son yere aynı anda iki kişi başvurduğunda yalnızca biri kaydolabilir.</p>
+    <ol>
+      <li>Yukarıdaki <b>Kodu kopyala</b> düğmesine basın.</li>
+      <li>Başvuruların kayıtlı olduğu tablodan <b>Uzantılar → Apps Komut Dosyası</b> ile mevcut projeyi açın.</li>
+      <li><b>Kod.gs</b> dosyasının içine tıklayın. Tüm kodu seçip kopyaladığınız kodla değiştirin. Mac’te sırasıyla <b>⌘ A</b>, <b>⌘ V</b> ve kaydetmek için <b>⌘ S</b> kullanın.</li>
+      <li><b>Dağıt → Dağıtımları yönet</b> menüsünden sitede kullandığınız web uygulamasını seçin. Kalem simgesine basın. <b>Sürüm → Yeni sürüm → Dağıt</b> yolunu izleyin.</li>
+      <li><a href="./#odalar"><u>Eğitim odalarını açın</u></a> ve sayfayı yenileyin. Kartlardaki sayıları tablonuzla karşılaştırın.</li>
+    </ol>
+    <p>Mevcut kayıtlarınız ve web uygulaması adresiniz korunur. <b>kurulum</b> işlevini tekrar çalıştırmanız gerekmez.</p>
+  </section>
+  <details><summary>İlk kez kurulum yapıyorum</summary>
   <ol>
     <li>Yeni projede <b>Kod.gs</b> veya <b>Code.gs</b> dosyasını açın. Örnek <b>myFunction</b> kodunu seçip yerine kopyaladığınız kodu yapıştırın. Mac’te ⌘ A ve ardından ⌘ V kullanın.</li>
     <li>Kaydedin. Üstteki işlev listesinden <b>kurulum</b> seçiliyken <b>Çalıştır</b> düğmesine basın. Google’ın istediği e-tablo izinlerini inceleyip onaylayın.</li>
@@ -22,13 +37,14 @@ textarea { width:100%; height:160px; font:13px monospace }
     <li>Komut dosyasında <b>Dağıt → Yeni dağıtım</b> menüsünü açın. Dişli simgesinden <b>Web uygulaması</b> seçin. Çalıştıran kişi olarak <b>Ben</b>, erişim için <b>Herkes</b> seçin ve <b>Dağıt</b> düğmesine basın.</li>
     <li>Site bağlantısı için <b>/exec</b> ile biten web uygulaması URL’sini kopyalayın.</li>
   </ol>
-  <details><summary>Kodu göster</summary><textarea readonly aria-label="Apps Script kodu"></textarea></details>
+  </details>
+  <details id="source"><summary>Kodu göster</summary><textarea readonly aria-label="Apps Script kodu"></textarea></details>
 </main>
 <script>
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=4", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;
@@ -40,7 +56,7 @@ button.onclick = async () => {
     await navigator.clipboard.writeText(source.value);
     statusLine.textContent = "Kod kopyalandı. Apps Komut Dosyası sekmesine geçin.";
   } catch {
-    document.querySelector("details").open = true;
+    document.querySelector("#source").open = true;
     source.focus();
     source.select();
     statusLine.textContent = "Kod seçildi. Mac’te ⌘ C, Windows’ta Ctrl C tuşlarına basın.";

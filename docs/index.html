@@ -6,18 +6,20 @@
   <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Ortak Teknoloji Eğitim Odaları • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="config.js"></script>
   <script defer src="rooms.js"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="covers.js"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header>
     <div class="wrap bar">
       <a class="brand" href="./"><img src="logo.webp" alt="">Türkiye Proje Tabanlı<br>Eğitim Topluluğu</a>
       <nav>
-        <a href="#odalar">Eğitim Odaları</a>
-        <button id="calendarButton">Eğitim Takvimi</button>
+        <a href="#odalar"><span>Eğitim </span>Odalar<span>ı</span></a>
+        <button class="popularButton" aria-haspopup="dialog">En Popüler 5</button>
+        <button id="calendarButton"><span>Eğitim </span>Takvim<span>i</span></button>
         <a id="helpButton" href="#yol-haritasi"><span aria-hidden="true">?</span> Nasıl Katılırım?</a>
       </nav>
     </div>
@@ -104,7 +106,7 @@
           </details>
           <details>
             <summary>Başvuru düğmesi neden kapalı?</summary>
-            <p>Topluluk her odanın başvurularını ayrı açar. Açık bir odada henüz eğitmen yoksa önce eğitmen başvuruları alınır. Eğitim vermek için formdaki “Başvuru türü” alanından “Eğitmen”i seçebilirsiniz.</p>
+            <p>Her odada 100 katılımcı için yer var. Kontenjan dolunca katılımcı başvuruları kapanır. Eğitmenler bu sayıya dahil değildir. Açık bir odada henüz eğitmen yoksa önce eğitmen başvuruları alınır. Eğitim vermek için formdaki “Başvuru türü” alanından “Eğitmen”i seçebilirsiniz.</p>
           </details>
           <details>
             <summary>Başvurudan sonra neyi takip etmeliyim?</summary>
@@ -116,6 +118,7 @@
     <section class="wrap" id="odalar">
       <div class="toolbar">
         <h2>Eğitim Odaları <span id="count" aria-live="polite"></span></h2>
+        <button class="popularButton" aria-haspopup="dialog"><i aria-hidden="true">&#xEA24;</i> En Popüler 5</button>
         <label class="search"><input id="query" type="search" placeholder="Eğitim ara…" aria-label="Eğitim ara"></label>
       </div>
       <div id="filters" role="group" aria-label="Eğitim alanı"></div>
@@ -128,35 +131,87 @@
   </main>
   <footer><div class="wrap">Türkiye Proje Tabanlı Eğitim Topluluğu <a href="#odalar">Odalar ↑</a></div></footer>
 
-  <dialog id="room" aria-labelledby="title">
-    <button class="close" aria-label="Kapat" autofocus>×</button>
-    <div class="cover" id="roomArt"></div>
-    <div class="body">
-      <small id="category"></small>
-      <h2 id="title"></h2>
-      <p id="description"></p>
-      <div id="schedule"></div>
-      <p id="state" role="status"></p>
-      <p id="nextStep" hidden></p>
-      <button id="retry" class="secondary" hidden>Yeniden dene</button>
-      <form hidden>
-        <h3>Ücretsiz başvuru</h3>
-        <label>Başvuru türü
-          <select id="role"><option value="member">Katılımcı</option><option value="teacher">Eğitmen</option></select>
-        </label>
-        <label>Ad soyad<input id="fullname" required minlength="2" maxlength="90" autocomplete="name"></label>
-        <label>E-posta<input id="email" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
-        <div id="teacherFields">
-          <label>Profil fotoğrafı (en fazla 10 MB)<input type="file" required id="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
-        </div>
-        <label id="choiceLabel">Tercih ettiğiniz eğitmen<select required id="choice"></select></label>
-        <p id="pending">Katılımcı başvuruları ilk eğitmen kaydolduğunda açılacak.</p>
-        <p class="privacy">Adınız ve soyadınız odada görünür. Eğitmenlerin profil fotoğrafları da yayımlanır. E-postanız ve tercihiniz yalnızca organizatöre görünür.</p>
-        <button id="submit" class="primary">Başvuruyu gönder</button>
-        <p id="result" role="status"></p>
-      </form>
-      <div id="members"></div>
+  <template id="capacityTemplate">
+    <div class="capacity">
+      <div class="counts">
+        <span><i aria-hidden="true">&#xEBF2;</i><strong class="participants"></strong> katılımcı</span>
+        <span><i aria-hidden="true">&#xF34D;</i><strong class="instructors"></strong> eğitmen</span>
+      </div>
+      <progress aria-label="Katılımcı doluluğu" max="100"></progress>
+      <div class="limits"><span>Kontenjan 100 kişi</span><strong class="available"></strong></div>
     </div>
+  </template>
+
+  <dialog id="room" aria-labelledby="title">
+    <button class="close" aria-label="Kapat" autofocus><i aria-hidden="true">&#xEB55;</i></button>
+    <div class="roomLayout">
+      <section class="roomInfo" aria-labelledby="title">
+        <div class="cover" id="roomArt"></div>
+        <div class="roomHeading">
+          <small id="category"></small>
+          <h2 id="title"></h2>
+        </div>
+        <p id="description"></p>
+        <div class="date"><i aria-hidden="true">&#xEA52;</i><span id="schedule"></span></div>
+        <div id="roomCapacity"></div>
+        <details id="roster" hidden>
+          <summary>Odadakileri gör <i aria-hidden="true">&#xEA5F;</i></summary>
+          <div id="members"></div>
+        </details>
+      </section>
+      <div class="registration">
+        <div id="outcome" role="status">
+          <i id="successMark" hidden aria-hidden="true">&#xEA5E;</i>
+          <h3 id="state"></h3>
+          <p id="nextStep" hidden></p>
+          <button id="retry" class="secondary" hidden>Yeniden dene</button>
+          <button id="done" class="primary" hidden>Odalara dön</button>
+        </div>
+        <form hidden>
+          <small>Ücretsiz eğitim</small>
+          <h3>Odaya başvur</h3>
+          <fieldset id="roleOptions">
+            <legend>Başvuru türü</legend>
+            <div class="roleOptions">
+              <label><input type="radio" name="role" value="member" checked><i aria-hidden="true">&#xECF7;</i>Katılımcı</label>
+              <label><input type="radio" name="role" value="teacher"><i aria-hidden="true">&#xF34D;</i>Eğitmen</label>
+            </div>
+          </fieldset>
+          <p id="pending" role="status"></p>
+          <div id="fields">
+            <label>Ad soyad
+              <span class="field"><i aria-hidden="true">&#xEB4D;</i><input id="fullname" placeholder="Adınız ve soyadınız" required minlength="2" maxlength="90" autocomplete="name"></span>
+            </label>
+            <label>E-posta adresi
+              <span class="field"><i aria-hidden="true">&#xEAE5;</i><input id="email" placeholder="ornek@eposta.com" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></span>
+            </label>
+            <label id="teacherFields">Profil fotoğrafı
+              <span class="upload">
+                <input type="file" required id="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+                <i aria-hidden="true">&#xEA54;</i>
+                <img id="preview" hidden alt="Profil fotoğrafı önizlemesi">
+                <span><strong id="photoAction">Fotoğraf seçin</strong><span>En fazla 10 MB</span></span>
+                <i aria-hidden="true">&#xEB47;</i>
+              </span>
+            </label>
+            <fieldset id="teacherChoice">
+              <legend>Eğitmen tercihiniz</legend>
+              <div id="options"></div>
+            </fieldset>
+            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız, soyadınız ve varsa eğitmen fotoğrafınız herkese açıktır. E-postanızı ve tercihinizi yalnızca organizatör görür.</span></p>
+            <button id="submit" class="primary">Başvuruyu gönder <i aria-hidden="true">&#xEA1F;</i></button>
+          </div>
+          <p id="result" role="status"></p>
+        </form>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="popular" class="body" aria-labelledby="popularTitle">
+    <button class="close" aria-label="Kapat">×</button>
+    <small>Katılımcı başvurularına göre</small>
+    <h2 id="popularTitle">En Popüler 5 Eğitim</h2>
+    <ol id="ranking"></ol>
+    <p id="rankStatus" role="status"></p>
   </dialog>
   <dialog id="calendar" class="body" aria-labelledby="calendarTitle">
     <button class="close" aria-label="Kapat">×</button>

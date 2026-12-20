@@ -7,7 +7,6 @@ let selectedCategory = "Tümü";
 let currentRoom;
 let loadError = "";
 let loading;
-let teachers = [];
 
 function node(tag, value = "") {
   const element = document.createElement(tag);
@@ -30,11 +29,15 @@ async function rpc(name,data={}){
    } catch {
      throw Error("Başvuru sistemine ulaşılamadı. Lütfen sayfayı yenileyin.");
    }
-   if (result.error) throw Error(result.error);
+   if (result.error) throw Object.assign(Error(result.error), {code: result.code});
    return result.data;
  }
  const response=await fetch(settings.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:settings.key,"Content-Type":"application/json"},body:JSON.stringify(data)});
- if(!response.ok)throw Error("İşlem tamamlanamadı. Bilgilerinizi ve bağlantınızı kontrol edin.");
+ if (!response.ok) {
+   const error = await response.json().catch(() => null);
+   if (error?.code === "P0100") throw Object.assign(Error(error.message), {code: "ROOM_FULL"});
+   throw Error("İşlem tamamlanamadı. Bilgilerinizi ve bağlantınızı kontrol edin.");
+ }
  return response.status===204?null:response.text().then(t=>t?JSON.parse(t):null);
 }
 function normalize(text) {
@@ -50,25 +53,174 @@ function setArt(element, art) {
   element.style.setProperty("--y", ["2%", "50%", "98%"][Math.floor(cell / 2)]);
 }
 
+const capacity = 100;
+const cards = new Map();
+const requests = new Map();
+const popular = $("#popular");
+const ranking = $("#ranking");
+let lastUpdate;
+let refreshing = false;
+const refreshInterval = 30000;
+const needsCount = room => room.open && (room.memberCount == null || room.stale);
+
+function renderRanking() {
+  if (!popular.open) return;
+  const status = $("#rankStatus");
+  const missing = rooms.filter(needsCount);
+  if (!live || loadError || missing.length) {
+    status.textContent = !live ? "Başvuru sistemi bağlı değil." : loadError || (missing.some(room => room.countFailed)
+      ? "Bazı oda sayıları alınamadı. Yeniden denenecek."
+      : "Başvurular sayılıyor…");
+    return;
+  }
+
+  const leaders = rooms.filter(room => room.memberCount > 0)
+    .sort((a, b) => b.memberCount - a.memberCount || a.title.localeCompare(b.title, "tr"))
+    .slice(0, 5);
+  const focused = ranking.querySelector("button:focus")?.dataset.id;
+  ranking.replaceChildren();
+  for (const room of leaders) {
+    const item = node("li");
+    const button = node("button");
+    const thumbnail = node("span");
+    thumbnail.className = "cover";
+    setArt(thumbnail, room.art);
+    const content = node("span", room.title);
+    const remaining = Math.max(0, capacity - room.memberCount);
+    const availability = remaining ? remaining + " yer kaldı" : "Kontenjan doldu";
+    content.append(node("em", room.open ? availability : "Başvuru kapalı"));
+    const total = node("strong", room.memberCount);
+    total.append(node("em", "katılımcı"));
+    button.append(thumbnail, content, total);
+    button.dataset.id = room.id;
+    button.onclick = () => {
+      popular.close();
+      openRoom(room);
+    };
+    item.append(button);
+    ranking.append(item);
+    if (focused === String(room.id)) button.focus({preventScroll: true});
+  }
+  if (!leaders.length) {
+    status.textContent = "Henüz katılımcı başvurusu yok.";
+    return;
+  }
+  status.textContent = "Son güncelleme " + lastUpdate.toLocaleTimeString("tr-TR") + " · 30 saniyede bir yenilenir";
+}
+
+async function openRanking() {
+  popular.showModal();
+  $("#rankStatus").textContent = "Başvurular sayılıyor…";
+  await loading;
+  if (Date.now() - lastUpdate > refreshInterval) await refreshRooms();
+  if (legacyCounts) loadVisibleCounts();
+  renderRanking();
+}
+
+for (const button of document.querySelectorAll(".popularButton")) button.onclick = openRanking;
+
+
+const visibleRooms = new Set();
+let legacyCounts = false;
+let pendingCounts = 0;
+
+function renderCapacity(element, room) {
+  const known = Number.isInteger(room.memberCount);
+  const full = known && room.memberCount >= capacity;
+  const remaining = Math.max(0, capacity - room.memberCount);
+  const view = $("#capacityTemplate").content.cloneNode(true);
+  view.querySelector(".participants").textContent = (known ? room.memberCount : "–") + "/" + capacity;
+  view.querySelector(".instructors").textContent = room.teacherCount ?? "–";
+  const progress = view.querySelector("progress");
+  progress.hidden = !known;
+  if (known) progress.value = room.memberCount;
+  const status = view.querySelector(".available");
+  if (room.open === false) status.textContent = "Başvuru kapalı";
+  else if (known) status.textContent = full ? "Kontenjan doldu" : remaining + " yer kaldı";
+  else if (room.open) status.textContent = room.countFailed ? "Sayı alınamadı" : "Yükleniyor…";
+  element.classList.toggle("full", full);
+  element.replaceChildren(view);
+}
+
+function updateCard(room) {
+  const card = cards.get(room.id);
+  if (!card) return;
+  renderCapacity(card.querySelector(".cardStats"), room);
+  const badge = card.querySelector(".open");
+  badge.hidden = !room.open;
+  badge.textContent = room.memberCount >= capacity || room.teacherCount === 0 ? "Eğitmen alımı" : "Başvuru açık";
+}
+
+function readDetail(room) {
+  if (!requests.has(room)) {
+    const request = rpc("room_detail", {rid: room.id}).then(detail => {
+      room.memberCount = detail.names.length;
+      room.teacherCount = detail.teachers.length;
+      room.stale = room.countFailed = false;
+      updateCard(room);
+      if (popular.open && !pendingCounts) renderRanking();
+      return detail;
+    }).finally(() => requests.delete(room));
+    requests.set(room, request);
+  }
+  return requests.get(room);
+}
+
+// Eski Apps Script sürümünde liste toplamları yok. Yalnız görünür kartları sorgula.
+function loadVisibleCounts() {
+  for (const room of popular.open ? rooms : visibleRooms) {
+    if (pendingCounts >= 2) break;
+    if (!needsCount(room) || room.countFailed || requests.has(room)) continue;
+    pendingCounts++;
+    readDetail(room).catch(() => {
+      room.countFailed = true;
+      updateCard(room);
+    }).finally(() => {
+      pendingCounts--;
+      lastUpdate = new Date();
+      renderRanking();
+      loadVisibleCounts();
+    });
+  }
+}
+
+const cardObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const card = entry.target;
+    const room = card.room;
+    if (!entry.isIntersecting || !card.isConnected) {
+      visibleRooms.delete(room);
+      continue;
+    }
+    visibleRooms.add(room);
+    playCover(card.querySelector(".cover"), room.art);
+  }
+  if (legacyCounts) loadVisibleCounts();
+});
+
 function createCard(room) {
   const card = node("article");
   card.className = "card";
+  card.room = room;
+  cards.set(room.id, card);
   const cover = node("div");
   cover.className = "cover";
   setArt(cover, room.art);
+  const stats = node("div");
+  stats.className = "cardStats";
   const actions = node("div");
   actions.className = "cardAction";
   const button = node("button", "Odayı incele ");
   button.setAttribute("aria-label", "Odayı incele – " + room.title);
   button.append(node("span", "→"));
   button.onclick = () => openRoom(room);
-  actions.append(button);
-  if (room.open) {
-    const badge = node("span", "Başvuru açık");
-    badge.className = "open";
-    actions.append(badge);
-  }
-  card.append(cover, node("small", room.category), node("h3", room.title), actions);
+  card.onpointerenter = button.onfocus = () => playCover(cover, room.art);
+  const badge = node("span");
+  badge.className = "open";
+  actions.append(button, badge);
+  card.append(cover, node("small", room.category), node("h3", room.title), stats, actions);
+  updateCard(room);
+  cardObserver.observe(card);
   return card;
 }
 
@@ -80,6 +232,9 @@ function renderCards() {
     return words.every(word => terms.some(term => term.startsWith(word)));
   });
   $("#count").textContent = matches.length;
+  cardObserver.disconnect();
+  visibleRooms.clear();
+  cards.clear();
   $("#cards").replaceChildren(...matches.map(createCard));
   $("#empty").hidden = matches.length > 0;
 }
@@ -108,48 +263,99 @@ async function loadRooms() {
   loadError = "";
   if (!live) return;
   try {
-    const active = await rpc("room_list");
+    const query = settings.scriptUrl ? {catalogIds: catalog.map(room => room.id)} : {};
+    const active = await rpc("room_list", query);
+    legacyCounts = active.some(room => room.memberCount == null);
     const byId = new Map(active.map(item => [item.id, item]));
     const merged = catalog.map(item => {
       const match = byId.get(item.id);
-      if (!match) return item;
+      if (!match) return {...item, open: false};
       byId.delete(item.id);
-      return { ...item, ...match, open: true };
+      return { ...item, ...match, open: match.open !== false };
     });
     // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
     for (const item of byId.values()) {
       merged.push({ ...item, category: "Teknoloji", open: true, art: 2 });
     }
+    lastUpdate = new Date();
+    const sameCatalog = rooms.length === merged.length && rooms.every((room, i) =>
+      room.id === merged[i].id && room.title === merged[i].title && room.open === merged[i].open);
+    if (sameCatalog) {
+      rooms.forEach((room, index) => {
+        const next = merged[index];
+        if (room.open && legacyCounts) {
+          room.countFailed = false;
+          room.stale = true;
+        }
+        Object.assign(room, next);
+        if (!legacyCounts) updateCard(room);
+      });
+      if (legacyCounts) loadVisibleCounts();
+      return;
+    }
     rooms = merged;
   } catch (error) {
     loadError = error.message;
+    return;
   }
   renderCards();
 }
 
-function showMembers(detail, roomTitle) {
-  teachers = detail.teachers;
+async function refreshRooms() {
+  if (document.hidden || refreshing || !live || pendingCounts) return;
+  refreshing = true;
+  try {
+    if (dialog.open) {
+      const session = currentRoom;
+      if (!session || session.submitting || form.hidden) return;
+      const room = session.room;
+      const previous = [room.memberCount, room.teacherCount];
+      const detail = await readDetail(room).catch(() => null);
+      if (!detail || currentRoom !== session || session.submitting) return;
+      if (previous[0] !== room.memberCount || previous[1] !== room.teacherCount) {
+        renderCapacity($("#roomCapacity"), room);
+        const chosen = $("#options input:checked")?.value;
+        showMembers(detail, room.title, chosen);
+        updateFields();
+      }
+      return;
+    }
+    loading = loadRooms();
+    await loading;
+    renderRanking();
+  } finally {
+    refreshing = false;
+  }
+}
+
+function showMembers(detail, roomTitle, chosen) {
   const members = $("#members");
-  members.replaceChildren(node("h3", "Eğitmenler"));
-  const choice = $("#choice");
-  choice.replaceChildren(new Option("Eğitmen seçin", ""));
-  for (const teacher of teachers) {
+  const options = $("#options");
+  members.replaceChildren(node("h3", "Eğitmenler (" + detail.teachers.length + ")"));
+  options.replaceChildren();
+  for (const teacher of detail.teachers) {
     const row = node("div");
     row.className = "teacher";
     const photo = node("img");
     photo.alt = "";
     photo.src = teacher.photo;
-    const caption = node("div");
-    const customCourse = teacher.course && teacher.course !== roomTitle;
-    caption.append(node("strong", teacher.name));
-    if (customCourse) caption.append(node("p", teacher.course));
+    const caption = node("span", teacher.name);
+    if (teacher.course && teacher.course !== roomTitle) caption.append(node("em", teacher.course));
     row.append(photo, caption);
     members.append(row);
-    const label = customCourse ? teacher.name + " · " + teacher.course : teacher.name;
-    choice.add(new Option(label, teacher.id));
+    const option = node("label");
+    const radio = node("input");
+    radio.type = "radio";
+    radio.name = "choice";
+    radio.value = teacher.id;
+    radio.checked = radio.value === chosen;
+    radio.required = true;
+    option.append(row.cloneNode(true), radio);
+    options.append(option);
   }
-  if (!teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
+  if (!detail.teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
   members.append(node("h3", "Katılımcılar (" + detail.names.length + ")"), node("p", detail.names.join(", ")));
+  $("#roster").hidden = false;
 }
 
 function updateGuide() {
@@ -162,38 +368,65 @@ $(".rolePicker").onchange = updateGuide;
 window.addEventListener("pageshow", updateGuide);
 
 function updateFields() {
-  const teacher = $("#role").value === "teacher";
+  const teacher = form.elements.role.value === "teacher";
+  const full = currentRoom.room.memberCount >= capacity;
+  const blocked = !teacher && (full || !currentRoom.room.teacherCount);
   $("#teacherFields").hidden = !teacher;
   $("#photo").disabled = !teacher;
-  $("#choiceLabel").hidden = teacher || !teachers.length;
-  $("#choice").disabled = teacher || !teachers.length;
-  $("#pending").hidden = teacher || teachers.length > 0;
-  $("#submit").disabled = !teacher && teachers.length === 0;
+  $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked;
+  $("#fields").hidden = $("#submit").disabled = blocked;
+  $("#pending").hidden = !blocked;
+  $("#pending").textContent = full
+    ? "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor."
+    : "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
   $("#result").textContent = "";
 }
 
+function resetPhoto() {
+  const preview = $("#preview");
+  if (preview.src) URL.revokeObjectURL(preview.src);
+  preview.removeAttribute("src");
+  preview.hidden = true;
+  $("#photoAction").textContent = "Fotoğraf seçin";
+}
+
+$("#photo").onchange = () => {
+  resetPhoto();
+  const file = $("#photo").files[0];
+  if (!file) return;
+  const preview = $("#preview");
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+  $("#photoAction").textContent = "Fotoğrafı değiştir";
+};
+
 async function openRoom(room, submittedRole) {
-  const confirmation = submittedRole ? "Başvurunuz alındı." : "";
-  const session = { id: room.id };
+  const session = {room};
   currentRoom = session;
   setArt($("#roomArt"), room.art);
+  playCover($("#roomArt"), room.art);
   $("#category").textContent = room.category;
   $("#title").textContent = room.title;
   $("#description").textContent = room.description || "";
+  $("#roster").hidden = true;
+  $("#roster").open = false;
   $("#members").replaceChildren();
-  $("#schedule").textContent = "";
-  $("#nextStep").hidden = !submittedRole;
+  $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  renderCapacity($("#roomCapacity"), room);
+  $("#outcome").hidden = false;
+  $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = !submittedRole;
+  $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
   if (submittedRole) {
     $("#nextStep").textContent = submittedRole === "teacher"
-      ? "Katılımcılar artık sizi seçebilir. Eğitimi vermek üzere seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz."
-      : "Tercihiniz kaydedildi. Eğitim tarihi kesinleştiğinde bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
+      ? "Eğitmen başvurunuz kaydedildi. Eğitim için seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz."
+      : "Tercihiniz kaydedildi. Eğitim tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
   }
   $("#retry").hidden = true;
   form.hidden = true;
   form.reset();
-  $("#role").value = $('input[name="path"]:checked').value;
+  resetPhoto();
+  form.elements.role.value = $('input[name="path"]:checked').value;
   for (const control of form.elements) control.disabled = false;
-  $("#state").textContent = confirmation || "Başvuru durumu kontrol ediliyor…";
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   await loading;
@@ -202,34 +435,38 @@ async function openRoom(room, submittedRole) {
   if (loadError || !active?.open) {
     $("#state").textContent = loadError || "Bu oda için başvurular henüz açık değil.";
     $("#retry").hidden = !loadError;
+    if (active) renderCapacity($("#roomCapacity"), active);
     return;
   }
-  session.title = active.title;
+  session.room = active;
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  renderCapacity($("#roomCapacity"), active);
   try {
-    const detail = await rpc("room_detail", {rid: active.id});
+    const detail = await readDetail(active);
     if (currentRoom !== session) return;
+    renderCapacity($("#roomCapacity"), active);
     showMembers(detail, active.title);
-    $("#state").textContent = confirmation;
-    form.hidden = Boolean(confirmation);
+    $("#outcome").hidden = !submittedRole;
+    form.hidden = Boolean(submittedRole);
     updateFields();
   } catch (error) {
-    if (currentRoom !== session) return;
-    $("#state").textContent = (confirmation + " " + error.message).trim();
+    if (currentRoom !== session || submittedRole) return;
+    $("#state").textContent = error.message;
     $("#retry").hidden = false;
   }
 }
 
 $("#retry").onclick = () => {
-  const room = rooms.find(item => item.id === currentRoom.id);
   loading = loadRooms();
-  openRoom(room);
+  openRoom(currentRoom.room);
 };
-$("#role").onchange = updateFields;
+$("#roleOptions").onchange = updateFields;
+$("#done").onclick = () => dialog.close();
 dialog.onclose = () => {
   currentRoom = null;
   form.reset();
+  resetPhoto();
 };
 for (const button of document.querySelectorAll(".close")) {
   button.onclick = () => button.closest("dialog").close();
@@ -290,32 +527,52 @@ form.onsubmit = async event => {
   event.preventDefault();
   if (form.hidden || $("#submit").disabled || !currentRoom) return;
   const session = currentRoom;
-  const role = $("#role").value;
+  const room = session.room;
+  const role = form.elements.role.value;
   const teacher = role === "teacher";
   const file = teacher ? $("#photo").files[0] : null;
   const application = {
-    rid: session.id,
+    rid: room.id,
     person: $("#fullname").value.trim(),
     mail: $("#email").value.trim(),
-    course_name: teacher ? session.title : null,
-    choice: teacher ? null : $("#choice").value,
+    course_name: teacher ? room.title : null,
+    choice: teacher ? null : $("#options input:checked").value,
     picture: null
   };
+  session.submitting = true;
   const controls = [...form.elements].filter(control => !control.disabled);
   controls.forEach(control => control.disabled = true);
   $("#result").textContent = "Başvurunuz gönderiliyor…";
   try {
     if (file) application.picture = await profilePhoto(file);
+    if (!teacher && legacyCounts) {
+      await readDetail(room);
+      if (room.memberCount >= capacity) throw Error("Kontenjan doldu.");
+    }
     await rpc("apply_room", application);
-    if (currentRoom !== session || !dialog.open) return;
-    const room = rooms.find(item => item.id === session.id);
-    await openRoom(room, role);
+    if (teacher) room.teacherCount++;
+    else room.memberCount++;
+    updateCard(room);
+    renderRanking();
+    if (currentRoom === session && dialog.open) await openRoom(room, role);
   } catch (error) {
     if (currentRoom !== session) return;
+    session.submitting = false;
     controls.forEach(control => control.disabled = false);
+    if (!teacher && (error.code === "ROOM_FULL" || room.memberCount >= capacity)) {
+      room.memberCount = Math.max(room.memberCount, capacity);
+      updateCard(room);
+      renderCapacity($("#roomCapacity"), room);
+      updateFields();
+      return;
+    }
     $("#result").textContent = error.message;
   }
 };
 
 selectCategory("Tümü");
 loading = loadRooms();
+setInterval(refreshRooms, refreshInterval);
+document.addEventListener("visibilitychange", () => {
+  if (!lastUpdate || Date.now() - lastUpdate > refreshInterval) refreshRooms();
+});

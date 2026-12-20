@@ -275,7 +275,7 @@ h1 span { color: var(--gold) }
 .card small, .body small { color: #186b70 }
 .card small { margin: 19px 20px 6px }
 .card h3 { margin: 0 20px 21px; font-weight: 780; text-wrap: pretty }
-.cardAction { border-top: 1px solid #e5e7e8; margin: auto 20px 0; min-height: 55px; gap: 8px; font-size: .85rem; font-weight: 760 }
+.cardAction { border-top: 1px solid #e5e7e8; margin: 0 20px; min-height: 55px; gap: 8px; font-size: .85rem; font-weight: 760 }
 .cardAction button::after { content: ""; position: absolute; inset: 0 }
 .cardAction button:focus-visible { outline: none }
 .card:focus-within { outline: 3px solid #3b9ab9; outline-offset: 3px }
@@ -314,21 +314,10 @@ dialog::backdrop { background: #02101fd1; backdrop-filter: blur(5px) }
 dialog h2 { font-size: 1.95rem; margin: 8px 0 14px; overflow-wrap: anywhere }
 dialog.body h2 { margin-right: 36px }
 dialog h3 { margin: 20px 0 8px }
-dialog p, #schedule { font-size: .94rem; color: var(--muted); margin: 10px 0 }
-dialog p:empty, #schedule:empty { display: none }
+dialog p { font-size: .94rem; color: var(--muted); margin: 10px 0 }
+dialog p:empty { display: none }
 dialog .primary { margin-top: 20px }
-#roomArt { aspect-ratio: auto; height: 160px; background: radial-gradient(ellipse, #135768,#041122 68%) }
-#roomArt::before {
-  max-width: 224px;
-  margin-inline: auto;
-  mask-image: linear-gradient(90deg,transparent,black 18% 82%,transparent);
-}
-#state, #result, #schedule { font-weight: 700; color: #126368 }
 #members, #events { overflow-wrap: anywhere }
-.teacher { gap: 14px; margin: 12px 0 }
-.teacher img { flex: none; width: 54px; height: 54px; border-radius: 50%; object-fit: cover }
-.teacher p { margin: 0 }
-form { border-top: 1px solid var(--line); margin-top: 20px }
 label { display: block; font-weight: 700; font-size: .88rem; margin: 15px 0 }
 input, select, textarea {
   display: block;
@@ -341,7 +330,220 @@ input, select, textarea {
   font-size: 1rem;
   font-weight: 500;
 }
-.privacy { font-size: .82rem }
+@font-face {
+  font-family: Tabler;
+  src: url(fonts/tabler.woff);
+  font-display: block;
+}
+i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
+.toolbar .popularButton {
+  margin-left: auto;
+  margin-right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #116563;
+  font-weight: 780;
+  font-size: .9rem;
+  min-height: 44px;
+}
+.toolbar .popularButton:hover { text-decoration: underline }
+.cardStats { margin: auto 20px 17px }
+.capacity { font-size: .8rem; font-variant-numeric: tabular-nums; width: 100% }
+.counts, .limits, .counts span { display: flex; align-items: center; gap: 4px }
+.counts, .limits { justify-content: space-between; flex-wrap: wrap }
+.counts i { color: #218582; font-size: 1.08rem; margin-right: 2px }
+.counts strong, .limits strong { font-weight: 800 }
+.limits { font-size: .74rem; color: #536376 }
+.limits strong { color: #126957 }
+progress {
+  height: 6px;
+  width: 100%;
+  display: block;
+  margin: 9px 0 7px;
+  border: none;
+  border-radius: 10px;
+  background: var(--track,#e7edec);
+  overflow: hidden;
+  appearance: none;
+}
+progress::-webkit-progress-bar { background: transparent }
+progress::-webkit-progress-value { background: var(--fill,#17887f); border-radius: 10px }
+progress::-moz-progress-bar { background: var(--fill,#17887f) }
+.full { --fill: #c6633f }
+.full strong { color: #9c4226 }
+.cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; pointer-events: none }
+.cover::before { filter: saturate(1.13) contrast(1.05) }
+.cover.playing::before { animation: coverZoom 3s ease-in-out }
+@keyframes coverZoom {
+  0%,100% { transform: scale(1) }
+  45% { transform: scale(1.085) translateY(-1%); filter: saturate(1.28) brightness(1.16) }
+}
+#popular { width: min(94vw,610px) }
+#popular small { display: block; margin-right: 30px }
+#ranking { padding: 0; margin: 14px 0; list-style: none; counter-reset: rank }
+#ranking button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px 68px 1fr auto;
+  text-align: left;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: .92rem;
+  line-height: 1.35;
+  font-weight: 750;
+}
+#ranking button::before { counter-increment: rank; content: counter(rank); font: 600 1.55rem Source,serif; text-align: center; color: #926530 }
+#ranking button:hover { color: #186b70 }
+#ranking .cover { aspect-ratio: 1.16; border-radius: 10px }
+#ranking em { display: block; font: 550 .78rem Manrope,sans-serif; color: var(--muted); margin-top: 4px }
+#ranking strong { text-align: right; color: #10645d; font-size: 1.35rem }
+#ranking strong em { margin-top: 0 }
+#popular #rankStatus { font-size: .8rem; color: var(--muted) }
+#room {
+  width: min(94vw, 928px);
+  border-radius: 24px;
+  box-shadow: 0 28px 90px #0005;
+  background: white;
+}
+#room .close {
+  position: sticky;
+  display: grid;
+  place-items: center;
+  top: 14px;
+  margin: 0 14px -38px auto;
+  width: 38px;
+  height: 38px;
+  background: #edf1f4;
+  color: var(--ink);
+}
+#room .close:hover { background: #dee7ea }
+.roomLayout { display: grid; grid-template-columns: 41fr 59fr; min-height: 540px }
+.roomInfo {
+  color: white;
+  background: #081a2b;
+  padding: 0 28px 27px;
+  min-width: 0;
+}
+#roomArt {
+  margin: 0 -28px -8px;
+  width: calc(100% + 56px);
+  aspect-ratio: 1.5;
+  mask-image: linear-gradient(black 65%, transparent);
+}
+.roomHeading { position: relative }
+.roomHeading small { color: var(--gold) }
+#title { font: 560 1.85rem/1.13 Source,serif; text-wrap: balance }
+#description, .date { font-size: .85rem; color: #c2cfdb; line-height: 1.55 }
+.date { display: flex; gap: 9px; align-items: center; margin: 17px 0; font-weight: 650 }
+.date i, .roomInfo .counts i { color: var(--gold) }
+#roomCapacity { --track: #ffffff26; --fill: #59d6bd; padding-top: 18px; border-top: 1px solid #ffffff26 }
+#roomCapacity .counts { font-size: .9rem }
+#roomCapacity .limits { font-size: .81rem; color: #cedbe5 }
+#roomCapacity strong { color: white }
+#roomCapacity .limits strong { color: #76dec6 }
+#roomCapacity.full { --fill: var(--gold) }
+#roomCapacity.full .limits strong { color: var(--gold) }
+#roster { margin-top: 14px }
+#roster summary {
+  color: var(--gold);
+  font-size: .85rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding-block: 7px;
+  list-style: none;
+}
+#roster summary::-webkit-details-marker { display: none }
+#roster[open] i { transform: rotate(180deg) }
+#members { max-height: 215px; padding-right: 5px; overflow: auto; font-size: .87rem }
+#members p { font-size: .85rem; color: #d9e2ea }
+#members h3 { font-size: .94rem; margin: 8px 0 }
+.teacher { display: flex; gap: 11px; align-items: center; margin: 9px 0; overflow-wrap: anywhere; min-width: 0 }
+.teacher img, #preview { flex: none; width: 38px; height: 38px; border-radius: 50%; object-fit: cover }
+.teacher em { display: block; font-size: .8rem; font-weight: 500; font-style: normal }
+.registration { min-width: 0; padding: 35px 40px 32px; align-self: center }
+.registration small { color: #146a67 }
+.registration h3 { font: 550 2rem/1.18 Source,serif; letter-spacing: -.04em; margin: 6px 0 22px }
+.registration fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0 }
+.registration legend { padding: 0; font-size: .86rem; font-weight: 750; margin-bottom: 7px }
+.roleOptions { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; background: #eff3f4; border-radius: 14px }
+.roleOptions label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  gap: 9px;
+  margin: 0;
+  padding: 12px 6px;
+  cursor: pointer;
+  border-radius: 11px;
+  color: #445668;
+}
+.roleOptions label:has(:checked) { background: #0e6564; color: white; box-shadow: 0 3px 7px #063a3c25 }
+.roleOptions i { font-size: 1.35rem }
+.roleOptions input, #photo { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; height: 100%; width: 100% }
+.roleOptions label:focus-within, .upload:focus-within { outline: 2px solid #1a9592; outline-offset: 2px }
+.field { display: flex; align-items: center; position: relative; margin-top: 7px }
+.field i { position: absolute; left: 15px; color: #687d8e }
+.field input { padding: 13px 12px 13px 45px; margin: 0; border: 1px solid #d9e0e6; border-radius: 11px }
+.field input::placeholder { color: #738291; font-size: .91rem }
+.field input:focus { outline: none; border-color: #177875; box-shadow: 0 0 0 3px #17787517 }
+#options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; max-height: 165px; overflow: auto; padding: 2px }
+#options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid #dce1e7;
+  border-radius: 12px;
+  cursor: pointer;
+  margin: 0;
+  font-size: .84rem;
+}
+#options label:only-child { grid-column: 1/-1 }
+#options label:hover, #options label:has(:checked), .upload:hover { border-color: #197b75; background: #effaf7 }
+#options input { width: 17px; height: 17px; flex: none; margin: 0; padding: 0; accent-color: #126762 }
+#options .teacher { margin: 0 }
+.upload {
+  display: flex;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+  gap: 14px;
+  padding: 14px 17px;
+  background: #f6faf9;
+  border-radius: 12px;
+  border: 1px dashed #8cb6b4;
+  margin-top: 7px;
+  color: #136663;
+}
+.upload i:first-of-type, #successMark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #dcefeb;
+  color: #09645d;
+  border-radius: 50%;
+}
+.upload:has(img:not([hidden])) i:first-of-type { display: none }
+.upload i:last-of-type { margin-left: auto }
+.upload span span { display: block; font-size: .76rem; font-weight: 550; color: var(--muted) }
+#room .privacy { display: flex; gap: 8px; margin: 18px 0 0; font-size: .78rem; line-height: 1.5 }
+.privacy i { font-size: 1rem; margin-top: 2px; color: #176964 }
+#submit { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
+#result { color: #993e29; font-weight: 650; font-size: .87rem }
+#pending { padding: 18px; background: var(--paper); border-radius: 12px; margin-top: 18px; font-size: .9rem }
+#successMark { width: 64px; height: 64px; font-size: 2rem; margin-bottom: 20px }
+#outcome #state { margin-bottom: 12px }
+#outcome button { margin-top: 20px }
+
 #events button { width: 100%; text-align: left; padding: 15px 0; border-top: 1px solid var(--line); font-weight: 750 }
 #events span { display: block; color: #17636a; font-size: .9rem }
 @media (max-width:1150px) {
@@ -369,6 +571,37 @@ input, select, textarea {
   .steps p { font-size: .88rem }
   .introActions { gap: 15px; font-size: .86rem }
   .introActions .primary { padding: 10px 14px; gap: 10px; font-size: inherit }
+}
+@media (max-width:970px) {
+  .registration { padding: 36px 24px 26px }
+  .roomInfo { padding-inline: 22px }
+  #roomArt { margin-inline: -22px; width: calc(100% + 44px) }
+  #roomCapacity .counts { font-size: .82rem }
+  #options { grid-template-columns: 1fr }
+}
+@media (max-width:760px) {
+  #room { width: min(96vw, 540px); max-height: 95dvh; border-radius: 19px }
+  .roomLayout { grid-template-columns: 1fr; min-height: 0 }
+  .roomInfo {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 68px 1fr;
+    gap: 10px 13px;
+    padding: 20px 19px 13px;
+  }
+  #room .close { top: 8px; width: 40px; height: 40px; margin: 0 8px -40px auto; background: #172c41; color: white }
+  #roomArt { margin: 0; width: 100%; height: 68px; mask-image: none; border-radius: 12px }
+  .roomHeading { padding-right: 26px }
+  #title { font-size: 1.25rem; margin: 4px 0 0 }
+  #description, .date, #roomCapacity, #roster { grid-column: 1/-1; margin: 0 }
+  #description { font-size: .82rem }
+  .date { font-size: .8rem }
+  #roomCapacity { padding-top: 12px }
+  #roster summary { padding: 3px 0; font-size: .82rem }
+  .registration { padding: 22px 19px calc(20px + env(safe-area-inset-bottom)) }
+  .registration h3 { margin-bottom: 15px; font-size: 1.65rem }
+  .registration label { margin-block: 12px }
+  .roleOptions label { margin: 0; font-size: .84rem; gap: 5px }
 }
 @media (max-width:700px) {
   .bar { flex-wrap: wrap; padding: 14px 0 10px; gap: 9px }
@@ -424,7 +657,16 @@ input, select, textarea {
   .eyebrow { justify-content: center }
   .eyebrow::before { display: none }
   h1 { font-size: clamp(2.45rem,10.6vw,3.6rem); margin: 14px 0 }
-  .toolbar { display: block }
+  .toolbar { flex-wrap: wrap; gap: 8px }
+  .toolbar h2 { font-size: clamp(1.25rem,5.9vw,1.9rem); gap: 6px }
+  #count { padding: 0 7px; font-size: .76rem }
+  .toolbar .popularButton { font-size: .8rem; margin-right: 0; gap: 3px }
+  .toolbar .popularButton i { font-size: 1rem }
+  nav > a:first-child span, #calendarButton span { display: none }
+  .toolbar .search { margin: 0 }
+  #ranking button { grid-template-columns: 16px 44px 1fr auto; gap: 8px; font-size: .8rem }
+  #ranking em { font-size: .69rem }
+  #ranking strong { font-size: 1rem }
   .search { width: 100%; margin-top: 17px }
   .search input { font-size: 1rem }
   #odalar { padding: 30px 0 45px }
@@ -435,27 +677,6 @@ input, select, textarea {
   .body { padding: 20px }
   dialog { max-height: 96dvh; border-radius: 16px }
   .close { width: 44px; height: 44px }
-  #room .close {
-    position: sticky;
-    display: block;
-    top: 10px;
-    margin: 0 10px -44px auto;
-    box-shadow: 0 1px 5px #0002;
-  }
-  #roomArt { height: 112px }
-  #roomArt::before { max-width: 160px }
-  #room .body { padding-bottom: calc(20px + env(safe-area-inset-bottom)) }
-  #room h2 { padding-right: 28px }
-  #submit { width: 100%; min-height: 48px }
-  #photo { padding: 6px; overflow: hidden }
-  #photo::file-selector-button {
-    background: var(--ink);
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 10px;
-    margin-right: 8px;
-  }
   dialog h2 { font-size: 1.65rem }
 }
 @media (max-width:540px) {
@@ -463,7 +684,15 @@ input, select, textarea {
   .cover { aspect-ratio: 1.6 }
   .card h3 { font-size: 1.24rem }
 }
+@media (max-width:380px) {
+  nav { font-size: .73rem; gap: 3px }
+  #ranking button { grid-template-columns: 16px 1fr auto }
+  #ranking .cover { display: none }
+  .toolbar .popularButton i { display: none }
+}
 @media (prefers-reduced-motion: reduce) {
+  .card:hover, .card:hover .cover::before { transform: none }
+  .cover.playing::before { animation: none }
   html { scroll-behavior: auto }
   * { transition: none !important }
 }
