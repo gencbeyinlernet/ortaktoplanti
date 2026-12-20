@@ -5,7 +5,7 @@ GitHub Pages, main dalının kökünden docs/ klasörüne yönlendirir.
 
 1. Özel e-tabloda Uzantılar → Apps Komut Dosyası menüsünü açın. [Kurulum sayfasındaki adımları izleyin](https://gencbeyinlernet.github.io/ortaktoplanti/docs/kurulum.html).
 2. Dağıtımın /exec ile biten adresini docs/config.js içindeki scriptUrl alanına yazıp main dalına gönderin. Bağlantı ve açık oda yokken başvurular kapalıdır.
-3. Odalar sekmesinde yeni ders için benzersiz bir oda kodu ve başlık girin. Kullanılmış kodları değiştirmeyin. Takvim ve Açık sütunları sitede duyuru ve kayıt durumunu belirler.
+3. [Oda listesini kopyalayın](https://gencbeyinlernet.github.io/ortaktoplanti/docs/odalar.html) ve Odalar sekmesinde örneklerden sonraki ilk boş satıra bir kez yapıştırın. Katalogdaki odalar her zaman görüntülenir. Açık kutusunu işaretlediğinizde başvurular etkinleşir. Yeni ders için benzersiz bir oda kodu ve başlık girin. Kullanılmış kodları değiştirmeyin. Takvim ve Açık sütunları sitede duyuru ve kayıt durumunu belirler.
 4. Eğitmenler sekmesinde tercih sayılarını görebilirsiniz. Yedek almak için Dosya → İndir → Microsoft Excel (.xlsx) seçin. E-tabloyu ve indirilen dosyayı gizli tutun.
 
 ## Alternatif Supabase kurulumu

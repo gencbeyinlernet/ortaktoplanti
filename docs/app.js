@@ -1,8 +1,20 @@
-const $=s=>document.querySelector(s);
-const live=Boolean(settings.scriptUrl || (settings.url && settings.key));
-const demo=["Yapay Zekâ Atölyesi","Robotik ve Kodlama","Dijital Tasarım"].map((title,i)=>({id:i+1,title}));
-let rooms=[], room, teachers=[];
-function node(tag,value){const e=document.createElement(tag);e.textContent=value;return e}
+const $ = selector => document.querySelector(selector);
+const live = Boolean(settings.scriptUrl || (settings.url && settings.key));
+const dialog = $("#room");
+const form = $("form");
+let rooms = catalog;
+let selectedCategory = "Tümü";
+let currentRoom;
+let loadError = "";
+let loading;
+let teachers = [];
+
+function node(tag, value = "") {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  return element;
+}
+
 async function rpc(name,data={}){
  if (settings.scriptUrl) {
    let result;
@@ -25,16 +37,203 @@ async function rpc(name,data={}){
  if(!response.ok)throw Error("İşlem tamamlanamadı. Bilgilerinizi ve bağlantınızı kontrol edin.");
  return response.status===204?null:response.text().then(t=>t?JSON.parse(t):null);
 }
-async function init(){try{
- if (live) $("#status").textContent = "Eğitim odaları yükleniyor…";
- rooms=live?await rpc("room_list"):demo;
- $("#status").textContent=live?(rooms.length?"Katılmak istediğiniz odayı seçin.":"Şu anda başvuruya açık oda bulunmuyor."):"Örnek odalar · Ders başlıkları kesinleştiğinde başvurular açılacaktır.";
- rooms.forEach((r,i)=>{const card=node("article",""),art=node("div",["✳","⌘","◈"][i%3]);art.className="art";art.style.setProperty("--color",["#316861","#8b6048","#514f73"][i%3]);const b=node("button","Odayı incele →");b.onclick=()=>openRoom(r);card.append(art,node("small","ÜCRETSİZ EĞİTİM"),node("h3",r.title),b);$("#cards").append(card)});
- }catch(e){$("#status").textContent=e.message}}
-async function openRoom(r){room=r;teachers=[];$("form").reset();$("#result").textContent="";$("#title").textContent=r.title;$("#members").textContent="Yükleniyor…";$("#submit").disabled=true;$("dialog").showModal();try{const d=live?await rpc("room_detail",{rid:r.id}):{teachers:[],names:[]};if(room!==r)return;teachers=d.teachers;$("#members").replaceChildren(node("h3","Eğitmenler"));for(const t of teachers){const line=node("p",""),img=node("img","");img.src=t.photo;line.append(img,document.createTextNode(t.name+" · "+t.course));$("#members").append(line)}if(!teachers.length)$("#members").append("Henüz eğitmen başvurusu yok.");$("#members").append(node("h3","Katılımcılar ("+d.names.length+")"),node("p",d.names.join(", ")),node("p",r.schedule||"Takvim henüz belirlenmedi."));fields()}catch(e){$("#members").textContent=e.message}}
-function fields(){const teacher=$("#role").selectedIndex===1;$("#extra").innerHTML=teacher?'<label>Eğitim adı<input id="course" required maxlength="120"></label><label>Profil fotoğrafı (JPEG veya PNG)<input type="file" required id="photo" accept="image/jpeg,image/png"></label>':'<label>Tercih ettiğiniz eğitmen<select required id="choice"></select></label>';if(!teacher){$("#choice").add(new Option("Eğitmen seçin",""));teachers.forEach(t=>$("#choice").add(new Option(t.name+" · "+t.course,t.id)))}$("#submit").disabled=!live||(!teacher&&!teachers.length);$("#result").textContent=live?"":"Örnek odalarda başvurular kapalıdır."}
-$("#role").onchange=fields;$("#close").onclick=()=>$("dialog").close();
-$("dialog").onclose=()=>{ room=null; };
+function normalize(text) {
+  return text.toLocaleLowerCase("tr").replaceAll("ı", "i")
+    .normalize("NFD").replace(/\p{M}/gu, "").trim();
+}
+
+// Her görsel dosyası iki sütunda altı ayrı eğitim kapağı içerir.
+function setArt(element, art) {
+  const cell = art % 6;
+  element.style.setProperty("--art", "url(art/rooms-" + (Math.floor(art / 6) + 1) + ".webp)");
+  element.style.setProperty("--x", cell % 2 ? "99.3%" : ".7%");
+  element.style.setProperty("--y", ["2%", "50%", "98%"][Math.floor(cell / 2)]);
+}
+
+function createCard(room) {
+  const card = node("article");
+  card.className = "card";
+  const cover = node("div");
+  cover.className = "cover";
+  setArt(cover, room.art);
+  const actions = node("div");
+  actions.className = "cardAction";
+  const button = node("button", "Odayı incele ");
+  button.setAttribute("aria-label", "Odayı incele – " + room.title);
+  button.append(node("span", "→"));
+  button.onclick = () => openRoom(room);
+  actions.append(button);
+  if (room.open) {
+    const badge = node("span", "Başvuru açık");
+    badge.className = "open";
+    actions.append(badge);
+  }
+  card.append(cover, node("small", room.category), node("h3", room.title), actions);
+  return card;
+}
+
+function renderCards() {
+  const words = normalize($("#query").value).split(/\s+/);
+  const matches = rooms.filter(room => {
+    if (selectedCategory !== "Tümü" && selectedCategory !== room.category) return false;
+    const terms = normalize(room.title + " " + room.category).split(/[^a-z0-9]+/);
+    return words.every(word => terms.some(term => term.startsWith(word)));
+  });
+  $("#count").textContent = matches.length;
+  $("#cards").replaceChildren(...matches.map(createCard));
+  $("#empty").hidden = matches.length > 0;
+}
+
+function selectCategory(category) {
+  selectedCategory = category;
+  for (const button of $("#filters").children) {
+    button.setAttribute("aria-pressed", button.textContent === category);
+  }
+  renderCards();
+}
+
+for (const category of ["Tümü", "Yapay Zekâ", "Yazılım", "Tasarım", "Eğitim", "Veri Bilimi", "Teknoloji"]) {
+  const button = node("button", category);
+  button.onclick = () => selectCategory(category);
+  $("#filters").append(button);
+}
+$("#query").oninput = renderCards;
+$("#clear").onclick = () => {
+  $("#query").value = "";
+  selectCategory("Tümü");
+  $("#query").focus();
+};
+
+async function loadRooms() {
+  loadError = "";
+  if (!live) return;
+  try {
+    const active = await rpc("room_list");
+    const byId = new Map(active.map(item => [item.id, item]));
+    const merged = catalog.map(item => {
+      const match = byId.get(item.id);
+      if (!match) return item;
+      byId.delete(item.id);
+      return { ...item, ...match, open: true };
+    });
+    // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
+    for (const item of byId.values()) {
+      merged.push({ ...item, category: "Teknoloji", open: true, art: 2 });
+    }
+    rooms = merged;
+  } catch (error) {
+    loadError = error.message;
+  }
+  renderCards();
+}
+
+function showMembers(detail) {
+  teachers = detail.teachers;
+  const members = $("#members");
+  members.replaceChildren(node("h3", "Eğitmenler"));
+  const choice = $("#choice");
+  choice.replaceChildren(new Option("Eğitmen seçin", ""));
+  for (const teacher of teachers) {
+    const row = node("div");
+    row.className = "teacher";
+    const photo = node("img");
+    photo.alt = "";
+    photo.src = teacher.photo;
+    const caption = node("div");
+    caption.append(node("strong", teacher.name), node("p", teacher.course));
+    row.append(photo, caption);
+    members.append(row);
+    choice.add(new Option(teacher.name + " · " + teacher.course, teacher.id));
+  }
+  if (!teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
+  members.append(node("h3", "Katılımcılar (" + detail.names.length + ")"), node("p", detail.names.join(", ")));
+}
+
+function updateFields() {
+  const teacher = $("#role").value === "teacher";
+  $("#teacherFields").hidden = !teacher;
+  $("#course").disabled = !teacher;
+  $("#photo").disabled = !teacher;
+  $("#choiceLabel").hidden = teacher || !teachers.length;
+  $("#choice").disabled = teacher || !teachers.length;
+  $("#pending").hidden = teacher || teachers.length > 0;
+  $("#submit").disabled = !teacher && teachers.length === 0;
+  $("#result").textContent = "";
+}
+
+async function openRoom(room, confirmation = "") {
+  const session = { id: room.id };
+  currentRoom = session;
+  setArt($("#roomArt"), room.art);
+  $("#category").textContent = room.category;
+  $("#title").textContent = room.title;
+  $("#description").textContent = room.description || "";
+  $("#members").replaceChildren();
+  $("#schedule").textContent = "";
+  $("#retry").hidden = true;
+  form.hidden = true;
+  form.reset();
+  for (const control of form.elements) control.disabled = false;
+  $("#state").textContent = confirmation || "Başvuru durumu kontrol ediliyor…";
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  await loading;
+  if (currentRoom !== session) return;
+  const active = rooms.find(item => item.id === room.id);
+  if (loadError || !active?.open) {
+    $("#state").textContent = loadError || "Bu oda için başvurular henüz açık değil.";
+    $("#retry").hidden = !loadError;
+    return;
+  }
+  $("#title").textContent = active.title;
+  $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  try {
+    const detail = await rpc("room_detail", {rid: active.id});
+    if (currentRoom !== session) return;
+    showMembers(detail);
+    $("#state").textContent = confirmation;
+    form.hidden = Boolean(confirmation);
+    updateFields();
+  } catch (error) {
+    if (currentRoom !== session) return;
+    $("#state").textContent = (confirmation + " " + error.message).trim();
+    $("#retry").hidden = false;
+  }
+}
+
+$("#retry").onclick = () => {
+  const room = rooms.find(item => item.id === currentRoom.id);
+  loading = loadRooms();
+  openRoom(room);
+};
+$("#role").onchange = updateFields;
+dialog.onclose = () => {
+  currentRoom = null;
+  form.reset();
+};
+for (const button of document.querySelectorAll(".close")) {
+  button.onclick = () => button.closest("dialog").close();
+}
+$("#helpButton").onclick = () => $("#help").showModal();
+$("#explore").onclick = () => $("#help").close();
+$("#calendarButton").onclick = async () => {
+  $("#calendar").showModal();
+  const events = $("#events");
+  events.textContent = "Takvim yükleniyor…";
+  await loading;
+  const scheduled = rooms.filter(room => room.schedule);
+  events.textContent = loadError || (scheduled.length ? "" : "Henüz tarihi kesinleşmiş bir eğitim yok.");
+  for (const room of scheduled) {
+    const button = node("button", room.title);
+    button.append(node("span", room.schedule));
+    button.onclick = () => {
+      $("#calendar").close();
+      openRoom(room);
+    };
+    events.append(button);
+  }
+};
+
 // Excel ve Google E-Tablolar hücrelerine sığacak bir profil resmi üret.
 async function profilePhoto(file) {
   if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 10000000) {
@@ -62,37 +261,35 @@ async function profilePhoto(file) {
   }
 }
 
-$("form").onsubmit = async event => {
+form.onsubmit = async event => {
   event.preventDefault();
-  if (!live || $("#submit").disabled) return;
-  const target = room;
-  const file = $("#photo")?.files[0];
+  if (form.hidden || $("#submit").disabled || !currentRoom) return;
+  const session = currentRoom;
+  const teacher = $("#role").value === "teacher";
+  const file = teacher ? $("#photo").files[0] : null;
   const application = {
-    rid: target.id,
+    rid: session.id,
     person: $("#fullname").value.trim(),
     mail: $("#email").value.trim(),
-    course_name: $("#course")?.value.trim() || null,
-    choice: $("#choice")?.value || null,
+    course_name: teacher ? $("#course").value.trim() : null,
+    choice: teacher ? null : $("#choice").value,
     picture: null
   };
-  const controls = [...$("form").elements];
+  const controls = [...form.elements].filter(control => !control.disabled);
   controls.forEach(control => control.disabled = true);
   $("#result").textContent = "Başvurunuz gönderiliyor…";
   try {
     if (file) application.picture = await profilePhoto(file);
     await rpc("apply_room", application);
-    if (room !== target || !$("dialog").open) return;
-    await openRoom(target);
-    if (room === target) $("#result").textContent = "Başvurunuz alındı.";
-  } catch (err) {
-    if (room === target) {
-      $("#result").textContent = err.message;
-      $("#submit").disabled = false;
-    }
-  } finally {
-    controls.forEach(control => {
-      if (control.id !== "submit") control.disabled = false;
-    });
+    if (currentRoom !== session || !dialog.open) return;
+    const room = rooms.find(item => item.id === session.id);
+    await openRoom(room, "Başvurunuz alındı.");
+  } catch (error) {
+    if (currentRoom !== session) return;
+    controls.forEach(control => control.disabled = false);
+    $("#result").textContent = error.message;
   }
 };
-init();
+
+selectCategory("Tümü");
+loading = loadRooms();

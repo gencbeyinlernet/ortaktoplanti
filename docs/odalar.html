@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Odaları tabloya aktar • Ortak Teknoloji</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { max-width: 720px; margin: 40px auto; padding: 0 6% 24px; box-sizing: content-box }
+    h1 { font-size: clamp(2rem, 6vw, 3rem) }
+    li { margin: 12px 0 }
+    .primary { margin: 24px 0 12px }
+    details { margin-top: 24px; cursor: pointer }
+    textarea { font: .85rem/1.75 monospace; white-space: pre }
+    #message { color: #166558; font-weight: 700 }
+    a { text-decoration: underline }
+  </style>
+  <script src="rooms.js"></script>
+</head>
+<body>
+  <main>
+    <small>Ortak Teknoloji</small>
+    <h1>Odaları tabloya aktarın</h1>
+    <p>Bu işlem için Google E-Tablolar’da oluşturduğunuz <b>Ortak Teknoloji Eğitim Başvuruları</b> dosyasını açın.</p>
+    <button class="primary" id="copy"></button>
+    <p id="message" role="status"></p>
+    <ol>
+      <li><b>Odalar</b> sekmesinde örnek derslerin yanındaki <b>Açık</b> kutularını boş bırakın.</li>
+      <li>İlk üç örnek dersin altındaki <b>A5</b> hücresine bir kez tıklayın. Kendi derslerinizi de eklediyseniz A sütununda son dersin altındaki ilk boş hücreyi seçin.</li>
+      <li>Mac’te <b>⌘ V</b>, Windows’ta <b>Ctrl V</b> ile listeyi bir kez yapıştırın. Her oda kodu tabloda yalnızca bir kez yer almalı.</li>
+      <li><b>D</b> sütununda başvuru almak istediğiniz odaların kutularını kontrol edin. Tarihler belli olduğunda <b>C</b> sütununa yazabilirsiniz.</li>
+    </ol>
+    <a href="./#odalar">Sitedeki odaları kontrol et →</a>
+    <details>
+      <summary>Aktarılacak satırları göster</summary>
+      <textarea rows="12" readonly aria-label="Oda kodları, başlıklar, takvim ve açık durumu"></textarea>
+    </details>
+  </main>
+  <script>
+    const button = document.querySelector("#copy");
+    const message = document.querySelector("#message");
+    const list = document.querySelector("textarea");
+    list.value = catalog.map(room => [room.id, room.title, "", "TRUE"].join("\t")).join("\n");
+    button.textContent = catalog.length + " odayı kopyala";
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(list.value);
+        message.textContent = "Liste kopyalandı. Şimdi Odalar sekmesine geçin.";
+      } catch {
+        document.querySelector("details").open = true;
+        list.focus();
+        list.select();
+        message.textContent = "Liste seçildi. Kopyalamak için ⌘ C veya Ctrl C tuşlarına basın.";
+      }
+    };
+  </script>
+</body>
+</html>

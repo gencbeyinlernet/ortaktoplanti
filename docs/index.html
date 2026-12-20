@@ -1,1 +1,99 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ortak Teknoloji • Eğitim Başvuru ve Katılımcı Alanı</title><link rel="stylesheet" href="style.css"><header><a href="./"><img src="logo.png" alt=""> Ortak Teknoloji</a><nav><a href="#odalar">Eğitim odaları ↗</a></nav></header><main><section class="hero"><div><small>TÜRKİYE PROJE TABANLI EĞİTİM TOPLULUĞU</small><h1>Ortak teknoloji<br><em>eğitim odaları.</em></h1><p>Ücretsiz eğitimler için buluşuyoruz. Bir oda seçin, eğitmen olarak bilginizi paylaşın veya katılımcı olarak yerinizi alın.</p><a class="cta" href="#odalar">Odaları keşfet ↓</a></div><img class="seal" src="logo.png" alt="Türkiye Proje Tabanlı Eğitim Topluluğu logosu"></section><section id="odalar"><small>BAŞVURU VE KATILIMCI ALANI</small><h2>Eğitim odaları</h2><p id="status" role="status"></p><div id="cards"></div></section></main><dialog><button id="close" aria-label="Kapat">×</button><small>EĞİTİM ODASI</small><h2 id="title"></h2><div id="members"></div><h3>Başvuru</h3><form><label>Başvuru türü<select id="role"><option>Katılımcı</option><option>Eğitmen</option></select></label><label>Ad soyad<input id="fullname" required maxlength="90" autocomplete="name"></label><label>E-posta<input id="email" type="email" required autocomplete="email"></label><div id="extra"></div><p>Adınız odada görünür. E-postanızı ve eğitmen tercihinizi yalnızca organizatör görebilir.</p><button id="submit">Başvuruyu gönder</button><p id="result" role="status"></p></form></dialog><footer>Türkiye Proje Tabanlı Eğitim Topluluğu</footer><script src="config.js"></script><script src="app.js"></script></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
+  <title>Ortak Teknoloji Eğitim Odaları • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
+  <link rel="icon" href="logo.webp">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="config.js"></script>
+  <script defer src="rooms.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="logo.webp" alt="">Türkiye Proje Tabanlı<br>Eğitim Topluluğu</a>
+      <nav>
+        <a href="#odalar">Eğitim Odaları</a>
+        <button id="calendarButton">Eğitim Takvimi</button>
+        <button id="helpButton"><span aria-hidden="true">?</span> Nasıl Katılırım?</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <img class="heroImage" src="art/book.webp" alt="" fetchpriority="high">
+        <div class="intro">
+          <div class="eyebrow">Ücretsiz eğitim programı</div>
+          <h1>Ortak Teknoloji<br><span>Eğitim Odaları</span></h1>
+          <p>Birlikte öğrenmek ve deneyimlerinizi paylaşmak için eğitmen veya katılımcı olarak aramıza katılın.</p>
+          <a class="primary" href="#odalar">Odaları keşfet <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+    <section class="wrap" id="odalar">
+      <div class="toolbar">
+        <h2>Eğitim Odaları <span id="count" aria-live="polite"></span></h2>
+        <label class="search"><input id="query" type="search" placeholder="Eğitim ara…" aria-label="Eğitim ara"></label>
+      </div>
+      <div id="filters" role="group" aria-label="Eğitim alanı"></div>
+      <div id="cards"></div>
+      <div id="empty" hidden>
+        <p>Aramanıza uygun eğitim bulunamadı.</p>
+        <button class="secondary" id="clear">Tüm odaları göster</button>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap">Türkiye Proje Tabanlı Eğitim Topluluğu <a href="#odalar">Odalar ↑</a></div></footer>
+
+  <dialog id="room" aria-labelledby="title">
+    <button class="close" aria-label="Kapat" autofocus>×</button>
+    <div class="cover" id="roomArt"></div>
+    <div class="body">
+      <small id="category"></small>
+      <h2 id="title"></h2>
+      <p id="description"></p>
+      <div id="schedule"></div>
+      <p id="state" role="status"></p>
+      <button id="retry" class="secondary" hidden>Yeniden dene</button>
+      <div id="members"></div>
+      <form hidden>
+        <h3>Ücretsiz başvuru</h3>
+        <label>Başvuru türü
+          <select id="role"><option value="member">Katılımcı</option><option value="teacher">Eğitmen</option></select>
+        </label>
+        <label>Ad soyad<input id="fullname" required minlength="2" maxlength="90" autocomplete="name"></label>
+        <label>E-posta<input id="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <div id="teacherFields">
+          <label>Eğitim adı<input id="course" required maxlength="120"></label>
+          <label>Profil fotoğrafı (JPEG veya PNG, en fazla 10 MB)<input type="file" required id="photo" accept="image/jpeg,image/png"></label>
+        </div>
+        <label id="choiceLabel">Tercih ettiğiniz eğitmen<select required id="choice"></select></label>
+        <p id="pending">Katılımcı başvuruları ilk eğitmen kaydolduğunda açılacak.</p>
+        <p class="privacy">Adınız ve soyadınız odada görünür. Eğitmenlerin fotoğrafı ve eğitim adı da yayımlanır. E-postanız ve tercihiniz yalnızca organizatöre görünür.</p>
+        <button id="submit" class="primary">Başvuruyu gönder</button>
+        <p id="result" role="status"></p>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="help" class="body" aria-labelledby="helpTitle">
+    <button class="close" aria-label="Kapat">×</button>
+    <h2 id="helpTitle">Nasıl katılırım?</h2>
+    <p>Tüm eğitimler ücretsizdir. Birden fazla odaya başvurabilirsiniz.</p>
+    <h3>Katılımcı olarak</h3>
+    <p>İlgilendiğiniz odayı açın. Başvuru türünden Katılımcı’yı seçin, adınızı ve e-postanızı girin. Tercih ettiğiniz eğitmeni seçip başvurunuzu gönderin.</p>
+    <h3>Eğitmen olarak</h3>
+    <p>Odanızda Eğitmen’i seçin. Adınızı, e-postanızı ve eğitim adını girip profil fotoğrafınızı yükleyin.</p>
+    <p>Başvurular oda bazında açılır. Katılımcılar, odaya bir eğitmen başvurduktan sonra tercih yapabilir. Tarihler kesinleştiğinde Eğitim Takvimi’nde yer alır.</p>
+    <a class="primary" href="#odalar" id="explore">Odaları keşfet ↓</a>
+  </dialog>
+  <dialog id="calendar" class="body" aria-labelledby="calendarTitle">
+    <button class="close" aria-label="Kapat">×</button>
+    <h2 id="calendarTitle">Eğitim Takvimi</h2>
+    <div id="events" role="status"></div>
+  </dialog>
+</body>
+</html>
