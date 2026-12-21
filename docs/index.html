@@ -6,11 +6,11 @@
   <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Ortak Teknoloji Eğitim Odaları • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="config.js"></script>
   <script defer src="rooms.js"></script>
   <script defer src="covers.js"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <header>
@@ -208,10 +208,16 @@
   </dialog>
   <dialog id="popular" class="body" aria-labelledby="popularTitle">
     <button class="close" aria-label="Kapat">×</button>
-    <small>Katılımcı başvurularına göre</small>
+    <small>Başvuru sıralaması</small>
     <h2 id="popularTitle">En Popüler 5 Eğitim</h2>
-    <ol id="ranking"></ol>
+    <div id="rankBy" role="group" aria-label="Sıralama ölçütü">
+      <button data-key="total" aria-pressed="true"><strong>–</strong>Toplam başvuru</button>
+      <button data-key="memberCount" aria-pressed="false"><strong>–</strong>Katılımcı</button>
+      <button data-key="teacherCount" aria-pressed="false"><strong>–</strong>Eğitmen</button>
+    </div>
     <p id="rankStatus" role="status"></p>
+    <button id="rankRetry" class="secondary" hidden>Yeniden dene</button>
+    <ol id="ranking"></ol>
   </dialog>
   <dialog id="calendar" class="body" aria-labelledby="calendarTitle">
     <button class="close" aria-label="Kapat">×</button>

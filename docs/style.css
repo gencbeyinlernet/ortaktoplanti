@@ -381,7 +381,13 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 }
 #popular { width: min(94vw,610px) }
 #popular small { display: block; margin-right: 30px }
-#ranking { padding: 0; margin: 14px 0; list-style: none; counter-reset: rank }
+#rankBy { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin: 18px 0 12px }
+#rankBy button { border-radius: 12px; background: #edf3f3; color: #25495b; font-size: .8rem; font-weight: 700; padding: 9px 3px }
+#rankBy button:hover { background: #dbeceb }
+#rankBy button[aria-pressed=true] { background: #10645d; color: white }
+#rankBy strong { display: block; font-size: 1.4rem; line-height: 1.25; font-variant-numeric: tabular-nums }
+#rankRetry { margin: 10px 0; font-size: .84rem; padding: 8px 16px }
+#ranking { padding: 0; margin: 12px 0 0; list-style: none; counter-reset: rank }
 #ranking button {
   width: 100%;
   display: grid;
@@ -399,6 +405,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #ranking button:hover { color: #186b70 }
 #ranking .cover { aspect-ratio: 1.16; border-radius: 10px }
 #ranking em { display: block; font: 550 .78rem Manrope,sans-serif; color: var(--muted); margin-top: 4px }
+#ranking span { overflow-wrap: anywhere }
 #ranking strong { text-align: right; color: #10645d; font-size: 1.35rem }
 #ranking strong em { margin-top: 0 }
 #popular #rankStatus { font-size: .8rem; color: var(--muted) }
@@ -664,6 +671,8 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
   .toolbar .popularButton i { font-size: 1rem }
   nav > a:first-child span, #calendarButton span { display: none }
   .toolbar .search { margin: 0 }
+  #rankBy button { font-size: .7rem }
+  #rankBy strong { font-size: 1.12rem }
   #ranking button { grid-template-columns: 16px 44px 1fr auto; gap: 8px; font-size: .8rem }
   #ranking em { font-size: .69rem }
   #ranking strong { font-size: 1rem }

@@ -14,7 +14,18 @@ function node(tag, value = "") {
   return element;
 }
 
-async function rpc(name,data={}){
+async function rpc(name, data = {}) {
+  if (name === "apply_room") return requestData(name, data);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    return await requestData(name, data, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function requestData(name, data, signal) {
  if (settings.scriptUrl) {
    let result;
    try {
@@ -22,7 +33,7 @@ async function rpc(name,data={}){
        method: "POST",
        headers: {"Content-Type": "text/plain;charset=utf-8"},
        body: JSON.stringify({action: name, ...data}),
-       credentials: "omit"
+       credentials: "omit", signal
      });
      if (!response.ok) throw Error(response.statusText);
      result = await response.json();
@@ -32,7 +43,7 @@ async function rpc(name,data={}){
    if (result.error) throw Object.assign(Error(result.error), {code: result.code});
    return result.data;
  }
- const response=await fetch(settings.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:settings.key,"Content-Type":"application/json"},body:JSON.stringify(data)});
+ const response=await fetch(settings.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:settings.key,"Content-Type":"application/json"},signal,body:JSON.stringify(data)});
  if (!response.ok) {
    const error = await response.json().catch(() => null);
    if (error?.code === "P0100") throw Object.assign(Error(error.message), {code: "ROOM_FULL"});
@@ -61,22 +72,49 @@ const ranking = $("#ranking");
 let lastUpdate;
 let refreshing = false;
 const refreshInterval = 30000;
-const needsCount = room => room.open && (room.memberCount == null || room.stale);
+const hasCounts = room => Number.isInteger(room.memberCount) && Number.isInteger(room.teacherCount);
+const needsCount = room => room.open && (!hasCounts(room) || room.stale);
+const rankLabels = {total: "başvuru", memberCount: "katılımcı", teacherCount: "eğitmen"};
+let rankBy = "total";
+
+function rankValue(room, key) {
+  return key === "total" ? room.memberCount + room.teacherCount : room[key];
+}
 
 function renderRanking() {
   if (!popular.open) return;
-  const status = $("#rankStatus");
+  // Eski sürüm tek tek yanıt verir. Yavaş veya eksik bir oda listeyi engellemesin.
+  const known = rooms.filter(hasCounts);
   const missing = rooms.filter(needsCount);
-  if (!live || loadError || missing.length) {
-    status.textContent = !live ? "Başvuru sistemi bağlı değil." : loadError || (missing.some(room => room.countFailed)
-      ? "Bazı oda sayıları alınamadı. Yeniden denenecek."
-      : "Başvurular sayılıyor…");
-    return;
+  const failed = missing.filter(room => room.countFailed);
+  const pending = missing.length - failed.length;
+  const leaders = known.filter(room => rankValue(room, rankBy) > 0)
+    .sort((a, b) => rankValue(b, rankBy) - rankValue(a, rankBy) || a.title.localeCompare(b.title, "tr"))
+    .slice(0, 5);
+
+  for (const button of $("#rankBy").children) {
+    const key = button.dataset.key;
+    button.setAttribute("aria-pressed", key === rankBy);
+    const count = known.reduce((sum, room) => sum + rankValue(room, key), 0);
+    button.querySelector("strong").textContent = known.length ? count : "–";
   }
 
-  const leaders = rooms.filter(room => room.memberCount > 0)
-    .sort((a, b) => b.memberCount - a.memberCount || a.title.localeCompare(b.title, "tr"))
-    .slice(0, 5);
+  const status = $("#rankStatus");
+  $("#rankRetry").hidden = !loadError && !failed.length;
+  if (!live) status.textContent = "Başvuru sistemi bağlı değil.";
+  else if (loadError) status.textContent = known.length
+    ? "Güncelleme başarısız. Son alınan sayılar gösteriliyor." : "Oda listesi alınamadı.";
+  else if (!lastUpdate) status.textContent = "Oda listesi alınıyor…";
+  else if (missing.length) {
+    const total = rooms.filter(room => room.open || hasCounts(room)).length;
+    const progress = (total - missing.length) + "/" + total + " oda güncellendi.";
+    const warning = failed.length ? " " + failed.length + " oda yanıt vermedi." : "";
+    status.textContent = "Geçici sıralama · " + progress + warning + (pending ? " Sayım sürüyor…" : "");
+  } else if (!known.length) status.textContent = "Başvuruya açık oda bulunamadı.";
+  else if (!leaders.length) status.textContent = "Henüz bu kategoride başvuru yok.";
+  else status.textContent = (legacyCounts ? "Açık odalar · " : "") +
+    lastUpdate.toLocaleTimeString("tr-TR") + " · 30 saniyede bir yenilenir";
+
   const focused = ranking.querySelector("button:focus")?.dataset.id;
   ranking.replaceChildren();
   for (const room of leaders) {
@@ -88,9 +126,10 @@ function renderRanking() {
     const content = node("span", room.title);
     const remaining = Math.max(0, capacity - room.memberCount);
     const availability = remaining ? remaining + " yer kaldı" : "Kontenjan doldu";
-    content.append(node("em", room.open ? availability : "Başvuru kapalı"));
-    const total = node("strong", room.memberCount);
-    total.append(node("em", "katılımcı"));
+    content.append(node("em", room.memberCount + " katılımcı · " + room.teacherCount + " eğitmen"),
+      node("em", room.open ? availability : "Başvuru kapalı"));
+    const total = node("strong", rankValue(room, rankBy));
+    total.append(node("em", rankLabels[rankBy]));
     button.append(thumbnail, content, total);
     button.dataset.id = room.id;
     button.onclick = () => {
@@ -101,17 +140,29 @@ function renderRanking() {
     ranking.append(item);
     if (focused === String(room.id)) button.focus({preventScroll: true});
   }
-  if (!leaders.length) {
-    status.textContent = "Henüz katılımcı başvurusu yok.";
-    return;
-  }
-  status.textContent = "Son güncelleme " + lastUpdate.toLocaleTimeString("tr-TR") + " · 30 saniyede bir yenilenir";
 }
+
+for (const button of $("#rankBy").children) {
+  button.onclick = () => {
+    rankBy = button.dataset.key;
+    renderRanking();
+  };
+}
+$("#rankRetry").onclick = () => {
+  if (loadError) {
+    refreshRooms();
+  } else {
+    for (const room of rooms) room.countFailed = false;
+    loadVisibleCounts();
+  }
+  renderRanking();
+};
 
 async function openRanking() {
   popular.showModal();
-  $("#rankStatus").textContent = "Başvurular sayılıyor…";
+  renderRanking();
   await loading;
+  if (!popular.open) return;
   if (Date.now() - lastUpdate > refreshInterval) await refreshRooms();
   if (legacyCounts) loadVisibleCounts();
   renderRanking();
@@ -158,26 +209,34 @@ function readDetail(room) {
       room.teacherCount = detail.teachers.length;
       room.stale = room.countFailed = false;
       updateCard(room);
-      if (popular.open && !pendingCounts) renderRanking();
       return detail;
-    }).finally(() => requests.delete(room));
+    }).catch(error => {
+      if (needsCount(room)) {
+        room.countFailed = true;
+        updateCard(room);
+      }
+      throw error;
+    }).finally(() => {
+      requests.delete(room);
+      if (!pendingCounts) renderRanking();
+    });
     requests.set(room, request);
   }
   return requests.get(room);
 }
 
-// Eski Apps Script sürümünde liste toplamları yok. Yalnız görünür kartları sorgula.
+// Eski Apps Script sürümünde liste toplamları yok. Sıralama açıldığında tüm açık odaları sorgula.
 function loadVisibleCounts() {
   for (const room of popular.open ? rooms : visibleRooms) {
-    if (pendingCounts >= 2) break;
+    if (pendingCounts >= (popular.open ? 4 : 2)) break;
     if (!needsCount(room) || room.countFailed || requests.has(room)) continue;
     pendingCounts++;
-    readDetail(room).catch(() => {
-      room.countFailed = true;
-      updateCard(room);
+    readDetail(room).then(() => {
+      lastUpdate = new Date();
+    }, () => {
+      // readDetail başarısız odaları işaretler. Sıradaki odalar yine yüklenir.
     }).finally(() => {
       pendingCounts--;
-      lastUpdate = new Date();
       renderRanking();
       loadVisibleCounts();
     });
@@ -265,7 +324,7 @@ async function loadRooms() {
   try {
     const query = settings.scriptUrl ? {catalogIds: catalog.map(room => room.id)} : {};
     const active = await rpc("room_list", query);
-    legacyCounts = active.some(room => room.memberCount == null);
+    legacyCounts = active.some(room => room.open !== false && !hasCounts(room));
     const byId = new Map(active.map(item => [item.id, item]));
     const merged = catalog.map(item => {
       const match = byId.get(item.id);
@@ -283,12 +342,15 @@ async function loadRooms() {
     if (sameCatalog) {
       rooms.forEach((room, index) => {
         const next = merged[index];
-        if (room.open && legacyCounts) {
+        if (room.open && !hasCounts(next)) {
           room.countFailed = false;
           room.stale = true;
         }
         Object.assign(room, next);
-        if (!legacyCounts) updateCard(room);
+        if (hasCounts(next)) {
+          room.stale = room.countFailed = false;
+          updateCard(room);
+        }
       });
       if (legacyCounts) loadVisibleCounts();
       return;
@@ -299,6 +361,7 @@ async function loadRooms() {
     return;
   }
   renderCards();
+  if (legacyCounts && popular.open) loadVisibleCounts();
 }
 
 async function refreshRooms() {
