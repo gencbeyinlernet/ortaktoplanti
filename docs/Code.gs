@@ -183,6 +183,11 @@ function islem_(istek) {
   if (ayarlar.getProperty('TABLO_SURUMU') !== TABLO_SURUMU) tabloyuGuncelle_(kitap);
   const odalar = odalar_(kitap);
   if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds);
+  if (istek.action === 'teacher_list') {
+    // Yalnızca herkese açık alanları döndür.
+    const liste = satirlar_(sayfa_(kitap, 'Eğitmenler')).filter(r => r[1]);
+    return {data: liste.map(r => ({rid: r[1], id: r[0], name: r[2], photo: r[7]}))};
+  }
 
   const oda = odalar.find(o => o.id === istek.rid);
   const kapali = {error: 'Bu oda başvurulara kapalı.'};
@@ -277,7 +282,7 @@ function odaListesi_(kitap, odalar, katalog) {
   return {data: liste.map(oda => ({
     ...oda,
     teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
-    hasCodes: true, // Site, başvuru kodu ve düzenleme ekranlarını buna göre açar.
+    hasCodes: true, // Site, başvuru kodunu, düzenlemeyi ve toplu eğitmen listesini buna göre kullanır.
     memberCount: katilim.get(oda.id) || 0,
     teacherCount: egitim.get(oda.id) || 0
   }))};

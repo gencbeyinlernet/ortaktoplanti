@@ -98,7 +98,7 @@ const hasCounts = room => Number.isInteger(room.memberCount) && Number.isInteger
 // Eski Apps Script sürümü eğitmensiz odada katılımcı kaydetmez.
 const needsTeacher = room => !room.teacherCount && !room.teacherOptional;
 const needsCount = room => room.open && (!hasCounts(room) || room.stale);
-const rankLabels = {total: "başvuru", memberCount: "katılımcı", teacherCount: "eğitmen"};
+const rankLabels = {total: "başvuru", memberCount: "katılımcı"};
 let rankBy = "total";
 
 function rankValue(room, key) {
@@ -114,13 +114,22 @@ function renderRanking() {
   const pending = missing.length - failed.length;
   const leaders = known.filter(room => rankValue(room, rankBy) > 0)
     .sort((a, b) => rankValue(b, rankBy) - rankValue(a, rankBy) || a.title.localeCompare(b.title, "tr"))
-    .slice(0, 5);
+    .slice(0, 10);
 
   for (const button of $("#rankBy").children) {
     const key = button.dataset.key;
     button.setAttribute("aria-pressed", key === rankBy);
     const count = known.reduce((sum, room) => sum + rankValue(room, key), 0);
     button.querySelector("strong").textContent = known.length ? count : "–";
+  }
+  const teacherView = rankBy === "teacherCount";
+  $("#popularKind").textContent = teacherView ? "Eğitmen listesi" : "Başvuru sıralaması";
+  $("#popularTitle").textContent = teacherView ? "Eğitmenler" : "En Popüler 10 Eğitim";
+  ranking.hidden = teacherView;
+  $("#teacherList").hidden = !teacherView;
+  if (teacherView) {
+    renderTeachers();
+    return;
   }
 
   const status = $("#rankStatus");
@@ -166,14 +175,95 @@ function renderRanking() {
   }
 }
 
+let teachersLoading = false;
+let teachersFailed = false;
+let shownTeachers = "";
+
+// Sayısı değişen veya eğitmenleri henüz alınmamış odalar.
+const missingTeachers = () => rooms.filter(room =>
+  room.teacherCount && room.teachers?.length !== room.teacherCount && (room.open || room.hasCodes));
+
+async function loadTeachers() {
+  if (!live || teachersLoading || !missingTeachers().length) return;
+  teachersLoading = true;
+  teachersFailed = false;
+  renderRanking();
+  try {
+    if (rooms.some(room => room.hasCodes)) {
+      const list = await rpc("teacher_list");
+      for (const room of rooms) {
+        room.teachers = list.filter(teacher => teacher.rid === room.id);
+        room.teacherCount = room.teachers.length;
+        updateCard(room);
+      }
+    } else {
+      // Eski Apps Script sürümünde toplu liste yok. Odaları dörder dörder oku.
+      const queue = missingTeachers();
+      await Promise.all([1, 2, 3, 4].map(async () => {
+        while (queue.length) await readDetail(queue.shift()).catch(() => teachersFailed = true);
+      }));
+    }
+  } catch {
+    teachersFailed = true;
+  }
+  teachersLoading = false;
+  renderRanking();
+}
+
+function renderTeachers() {
+  const teachers = rooms.flatMap(room => (room.teachers || []).map(teacher => ({...teacher, room})))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr") || a.room.title.localeCompare(b.room.title, "tr"));
+  const total = rooms.reduce((sum, room) => sum + (room.teacherCount || 0), 0);
+  const status = $("#rankStatus");
+  $("#rankRetry").hidden = !loadError && !teachersFailed;
+  if (!live) status.textContent = "Başvuru sistemi bağlı değil.";
+  else if (teachersLoading || pendingCounts || (!lastUpdate && !loadError)) status.textContent = "Eğitmenler yükleniyor…" +
+    (teachers.length ? " " + teachers.length + "/" + total : "");
+  else if (loadError || teachersFailed) status.textContent = teachers.length
+    ? "Bazı eğitmenler alınamadı. " + teachers.length + "/" + total + " gösteriliyor." : "Eğitmen listesi alınamadı.";
+  else if (!teachers.length) status.textContent = "Henüz eğitmen başvurusu yok.";
+  else status.textContent = "Ada göre sıralı. Odasını açmak için eğitmene dokunun.";
+
+  // Liste aynıysa fotoğrafları yeniden çizme.
+  const key = teachers.map(teacher => teacher.room.id + teacher.id + teacher.name).join();
+  if (key === shownTeachers) return;
+  shownTeachers = key;
+  const list = $("#teacherList");
+  const focused = list.querySelector("button:focus")?.dataset.id;
+  list.replaceChildren(...teachers.map(teacher => {
+    const item = node("li");
+    const button = node("button");
+    const photo = node("img");
+    photo.alt = "";
+    photo.src = teacher.photo;
+    const caption = node("span", teacher.name);
+    caption.append(node("em", teacher.room.title));
+    button.append(photo, caption, node("i", "\uEA1F"));
+    button.lastChild.setAttribute("aria-hidden", "true");
+    button.className = "teacher";
+    button.dataset.id = teacher.id;
+    button.onclick = () => {
+      popular.close();
+      openRoom(rooms.find(room => room.id === teacher.room.id) || teacher.room);
+    };
+    item.append(button);
+    return item;
+  }));
+  if (focused) list.querySelector('[data-id="' + CSS.escape(focused) + '"]')?.focus({preventScroll: true});
+}
+
 for (const button of $("#rankBy").children) {
   button.onclick = () => {
     rankBy = button.dataset.key;
     renderRanking();
+    if (rankBy === "teacherCount") loadTeachers();
   };
 }
-$("#rankRetry").onclick = () => {
-  if (loadError) {
+$("#rankRetry").onclick = async () => {
+  if (rankBy === "teacherCount") {
+    if (loadError) await refreshRooms();
+    loadTeachers();
+  } else if (loadError) {
     refreshRooms();
   } else {
     for (const room of rooms) room.countFailed = false;
@@ -190,6 +280,7 @@ async function openRanking() {
   if (Date.now() - lastUpdate > refreshInterval) await refreshRooms();
   if (legacyCounts) loadVisibleCounts();
   renderRanking();
+  if (rankBy === "teacherCount") loadTeachers();
 }
 
 for (const button of document.querySelectorAll(".popularButton")) button.onclick = openRanking;
@@ -233,6 +324,7 @@ function readDetail(room) {
     const request = rpc("room_detail", {rid: room.id}).then(detail => {
       room.memberCount = detail.names.length;
       room.teacherCount = detail.teachers.length;
+      room.teachers = detail.teachers;
       room.stale = room.countFailed = false;
       updateCard(room);
       return detail;
@@ -419,6 +511,7 @@ async function refreshRooms() {
     loading = loadRooms();
     await loading;
     renderRanking();
+    if (popular.open && rankBy === "teacherCount") loadTeachers();
   } finally {
     refreshing = false;
   }

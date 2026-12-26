@@ -446,6 +446,12 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #ranking span { overflow-wrap: anywhere }
 #ranking strong { text-align: right; color: #10645d; font-size: 1.35rem }
 #ranking strong em { margin-top: 0 }
+#teacherList { padding: 0; margin: 12px 0 0; list-style: none }
+#teacherList button { width: 100%; margin: 0; padding: 11px 0; gap: 14px; text-align: left; font-weight: 750; border-top: 1px solid var(--line) }
+#teacherList button:hover { color: #186b70 }
+#teacherList img { width: 48px; height: 48px; background: #edf3f3 }
+#teacherList em { color: var(--muted); margin-top: 2px }
+#teacherList i { margin-left: auto; color: #10645d }
 #popular #rankStatus { font-size: .8rem; color: var(--muted) }
 #room {
   width: min(94vw, 928px);
@@ -750,7 +756,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
   .toolbar .search { margin: 0 }
   #rankBy button { font-size: .7rem }
   #rankBy strong { font-size: 1.12rem }
-  #ranking button { grid-template-columns: 16px 44px 1fr auto; gap: 8px; font-size: .8rem }
+  #ranking button { grid-template-columns: 24px 44px 1fr auto; gap: 8px; font-size: .8rem }
   #ranking em { font-size: .69rem }
   #ranking strong { font-size: 1rem }
   .search { width: 100%; margin-top: 17px }
@@ -772,7 +778,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 }
 @media (max-width:380px) {
   nav { font-size: .73rem; gap: 3px }
-  #ranking button { grid-template-columns: 16px 1fr auto }
+  #ranking button { grid-template-columns: 24px 1fr auto }
   #ranking .cover { display: none }
   .toolbar .popularButton i { display: none }
 }

@@ -18,7 +18,7 @@
       <a class="brand" href="./"><img src="logo.webp" alt="">Türkiye Proje Tabanlı<br>Eğitim Topluluğu</a>
       <nav>
         <a href="#odalar"><span>Eğitim </span>Odalar<span>ı</span></a>
-        <button class="popularButton" aria-haspopup="dialog">En Popüler 5</button>
+        <button class="popularButton" aria-haspopup="dialog">En Popüler 10</button>
         <button id="calendarButton"><span>Eğitim </span>Takvim<span>i</span></button>
         <a id="helpButton" href="#yol-haritasi"><span aria-hidden="true">?</span> Nasıl Katılırım?</a>
       </nav>
@@ -130,7 +130,7 @@
     <section class="wrap" id="odalar">
       <div class="toolbar">
         <h2>Eğitim Odaları <span id="count" aria-live="polite"></span></h2>
-        <button class="popularButton" aria-haspopup="dialog"><i aria-hidden="true">&#xEA24;</i> En Popüler 5</button>
+        <button class="popularButton" aria-haspopup="dialog"><i aria-hidden="true">&#xEA24;</i> En Popüler 10</button>
         <label class="search"><input id="query" type="search" placeholder="Eğitim ara…" aria-label="Eğitim ara"></label>
       </div>
       <div id="filters" role="group" aria-label="Eğitim alanı"></div>
@@ -266,9 +266,9 @@
   </dialog>
   <dialog id="popular" class="body" aria-labelledby="popularTitle">
     <button class="close" aria-label="Kapat">×</button>
-    <small>Başvuru sıralaması</small>
-    <h2 id="popularTitle">En Popüler 5 Eğitim</h2>
-    <div id="rankBy" role="group" aria-label="Sıralama ölçütü">
+    <small id="popularKind">Başvuru sıralaması</small>
+    <h2 id="popularTitle">En Popüler 10 Eğitim</h2>
+    <div id="rankBy" role="group" aria-label="Sıralama ölçütü ve eğitmen listesi">
       <button data-key="total" aria-pressed="true"><strong>–</strong>Toplam başvuru</button>
       <button data-key="memberCount" aria-pressed="false"><strong>–</strong>Katılımcı</button>
       <button data-key="teacherCount" aria-pressed="false"><strong>–</strong>Eğitmen</button>
@@ -276,6 +276,7 @@
     <p id="rankStatus" role="status"></p>
     <button id="rankRetry" class="secondary" hidden>Yeniden dene</button>
     <ol id="ranking"></ol>
+    <ul id="teacherList" hidden></ul>
   </dialog>
   <dialog id="calendar" class="body" aria-labelledby="calendarTitle">
     <button class="close" aria-label="Kapat">×</button>
