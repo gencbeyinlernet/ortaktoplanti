@@ -134,5 +134,10 @@ const catalog = [
     id: "ot-iha", category: "Teknoloji", art: 26,
     title: "İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme",
     description: "Bir İHA’nın sensörleri ve uçuş kontrolcüsüyle nasıl kendi başına uçtuğunu inceleyin. Kamera görüntüsünden nesne algılayan örnek bir görev tasarlayın."
+  },
+  {
+    id: "ot-siber", category: "Teknoloji", art: 27,
+    title: "Siber Güvenlik Temelleri",
+    description: "Sahte mesajları tanıyın, hesaplarınızı güçlü parola ve iki adımlı doğrulamayla koruyun. İzinli bir deneme ortamında örnek bir güvenlik açığını bulup kapatın."
   }
 ];

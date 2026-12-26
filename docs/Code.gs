@@ -18,12 +18,13 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '5';
+const TABLO_SURUMU = '6';
 // Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
   [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
   [4, 'ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme'],
-  [5, 'ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme']
+  [5, 'ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme'],
+  [6, 'ot-siber', 'Siber Güvenlik Temelleri']
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';

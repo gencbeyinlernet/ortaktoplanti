@@ -6,7 +6,7 @@ const coverEffects = [
   ["scan", "#ff9591"], ["rain", "#77d7ff"], ["network", "#50ffdb"], ["sound", "#ec9aff"],
   ["scan", "#ffbd70"], ["orbit", "#7bffcb"], ["stars", "#5cffe5"], ["rain", "#ffb462"],
   ["scan", "#e2a3ff"], ["sound", "#ffaa59"], ["rain", "#58edff"], ["network", "#d2a1ff"],
-  ["network", "#ffa45c"], ["stars", "#ffc86b"], ["scan", "#4fe3ff"]
+  ["network", "#ffa45c"], ["stars", "#ffc86b"], ["scan", "#4fe3ff"], ["rain", "#5dffb8"]
 ];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
