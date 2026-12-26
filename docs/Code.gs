@@ -391,14 +391,14 @@ function icerik_(deger) {
   return s.length < 20 || s.length > 600 ? '' : s;
 }
 
-// Odada en çok seçilen eğitmenler. Eşitlikte hepsi döner, sayılar siteye gönderilmez.
-// Az seçimde kimin kimi seçtiği anlaşılacağı için üç seçimden önce boş döner.
-function enCokSecilen_(egitmenler, katilimcilar) {
+// Odada en çok oylanan eğitmenlerin adları. Eşitlikte hepsi döner, sayılar siteye gönderilmez.
+// Az oyda kimin kimi seçtiği anlaşılacağı için üç oydan önce boş döner.
+function enCokOylanan_(egitmenler, katilimcilar) {
   const sayilar = egitmenler.map(e => katilimcilar.filter(k => e[0] && k[5] === e[0]).length);
   const toplam = sayilar.reduce((a, b) => a + b, 0);
   if (egitmenler.length < 2 || toplam < 3) return [];
   const enCok = Math.max(...sayilar);
-  return egitmenler.filter((e, i) => sayilar[i] === enCok).map(e => e[0]);
+  return egitmenler.filter((e, i) => sayilar[i] === enCok).map(e => e[2]);
 }
 
 // Eğitmen varsa seçim zorunludur. Boş tercih yalnızca henüz eğitmen yokken geçerlidir.
@@ -438,9 +438,7 @@ function islem_(istek, kilitle) {
   const katilimcilar = basvurular_(katilimciSayfasi, oda.id);
   if (istek.action === 'room_detail') {
     // Yalnızca herkese açık alanları döndür.
-    const secilen = enCokSecilen_(egitmenler, katilimcilar);
-    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik,
-      top: secilen.includes(r[0])}));
+    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik}));
     const names = katilimcilar.map(r => r[2]);
     return {data: {teachers, names}};
   }
@@ -604,6 +602,8 @@ function basvurum_(kitap, oda, istek, kilitle) {
     ...ortak, role: 'member', name: kayit[2], mail: kayit[3],
     choice: secili ? kayit[5] : '', teacherName: secili ? kayit[4] : '',
     teacherLeft: Boolean(kayit[5]) && !secili,
+    // Seçimi etkilememesi için yalnızca başvurmuş katılımcıya gösterilir.
+    topTeachers: enCokOylanan_(egitmenler, katilimcilar),
     status: durumlar[kayit.durum],
     reserveRank: katilimcilar.filter(r => r.durum === YEDEK).indexOf(kayit) + 1,
     confirmBy: kayit.durum === BEKLIYOR && kayit.son ? new Date(kayit.son).toISOString() : null,

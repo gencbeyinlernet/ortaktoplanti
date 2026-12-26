@@ -6,11 +6,11 @@
   <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Ortak Eğitim Çalışma Alanı • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script defer src="config.js?v=2"></script>
   <script defer src="rooms.js?v=4"></script>
   <script defer src="covers.js?v=4"></script>
-  <script defer src="app.js?v=13"></script>
+  <script defer src="app.js?v=14"></script>
 </head>
 <body>
   <header>
@@ -86,7 +86,7 @@
             <div class="stepArt" aria-hidden="true"></div>
             <div data-path="member">
               <h3>Tercihler değerlendirilir</h3>
-              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Başvurular açıkken tercihinizi değiştirebilirsiniz. Odanın en çok seçilen eğitmeni herkese gösterilir. Kimin kimi seçtiği gizli kalır. Topluluk, tercihleri değerlendirerek eğitmeni belirler.</p>
+              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Başvurular açıkken tercihinizi değiştirebilirsiniz. Odada en çok oylanan eğitmeni başvurunuzdan sonra kendi ekranınızda görürsünüz. Kimin kimi seçtiği gizli kalır. Topluluk, tercihleri değerlendirerek eğitmeni belirler.</p>
             </div>
             <div data-path="teacher" hidden>
               <h3>Tercihler değerlendirilir</h3>
@@ -114,7 +114,7 @@
           </details>
           <details>
             <summary>Bilgilerimi kimler görebilir?</summary>
-            <p>Odayı ziyaret eden herkes adınızı, soyadınızı ve toplam katılımcı sayısını görebilir. Eğitmenlerin profil fotoğrafları, eğitim içerikleri ve odanın en çok seçilen eğitmeni de görünür. E-posta adreslerini, kimin hangi eğitmeni seçtiğini ve tercih sayılarını yalnızca organizatör görebilir.</p>
+            <p>Odayı ziyaret eden herkes adınızı, soyadınızı ve toplam katılımcı sayısını görebilir. Eğitmenlerin profil fotoğrafları ve eğitim içerikleri de görünür. En çok oylanan eğitmeni o odaya başvuran katılımcılar görür. E-posta adreslerini, kimin hangi eğitmeni seçtiğini ve tercih sayılarını yalnızca organizatör görebilir.</p>
           </details>
           <details>
             <summary>100 kişilik kontenjan dolunca ne olur?</summary>
@@ -175,7 +175,6 @@
         <p id="description"></p>
         <div class="date"><i aria-hidden="true">&#xEA52;</i><span id="schedule"></span></div>
         <div class="date" id="remaining" hidden><i aria-hidden="true">&#xEA70;</i><span></span></div>
-        <div class="date" id="topTeacher" hidden><i aria-hidden="true">&#xEB2E;</i><span></span></div>
         <div id="roomCapacity"></div>
         <details id="roster" hidden>
           <summary>Odadakileri gör <i aria-hidden="true">&#xEA5F;</i></summary>
@@ -243,7 +242,7 @@
               <div id="options"></div>
             </fieldset>
             <div class="notice" id="sameTime"><i aria-hidden="true">&#xEA52;</i><p><strong>Bütün eğitimler aynı gün ve aynı saatte yapılacak.</strong> Bu eğitime başvurursanız daha sonra başka bir eğitime eğitmen veya katılımcı olarak başvuramazsınız. Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
-            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız ve soyadınız herkese açıktır. Eğitmenlerin fotoğrafı ve eğitim içeriği de görünür. E-postanızı ve kimi seçtiğinizi yalnızca organizatör görür. Odada en çok seçilen eğitmen herkese gösterilir.</span></p>
+            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız ve soyadınız herkese açıktır. Eğitmenlerin fotoğrafı ve eğitim içeriği de görünür. E-postanızı ve kimi seçtiğinizi yalnızca organizatör görür. En çok oylanan eğitmeni odaya başvuran katılımcılar görür.</span></p>
             <button id="submit" class="primary"><span id="submitLabel">Başvuruyu gönder</span> <i aria-hidden="true">&#xEA1F;</i></button>
           </div>
           <p id="result" role="status"></p>
@@ -304,6 +303,7 @@
             <div><dt>Ad soyad</dt><dd id="mineName"></dd></div>
             <div><dt>E-posta</dt><dd id="mineMail"></dd></div>
             <div id="mineChoice"><dt>Eğitmen tercihi</dt><dd></dd></div>
+            <div id="mineTop" hidden><dt></dt><dd></dd></div>
             <div><dt>Başvuru kodu</dt><dd><code id="mineCode"></code><button id="copyCode" class="textButton">Kopyala</button></dd></div>
           </dl>
           <p class="hint">Başvurunuz bu tarayıcıda hatırlanır. Başka bir cihazdan bu kodla girersiniz.</p>
