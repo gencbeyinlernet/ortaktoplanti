@@ -96,7 +96,12 @@ function satirSil_(sayfa, no) {
   sayfa.deleteRow(no);
 }
 
-// Aynı e-postayla yapılmış başvurulardan ilkini bırakır. Diğerlerini "Silinen başvurular" sekmesine taşır.
+// E-postası farklı olsa da aynı ad ve aynı fotoğrafla başvuran eğitmen aynı kişidir.
+function adVeFoto_(ad, foto) {
+  return foto ? String(ad).trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr') + foto : '';
+}
+
+// Aynı kişinin başvurularından ilkini bırakır. Diğerlerini "Silinen başvurular" sekmesine taşır.
 function ciftleriTasi_(kitap) {
   const kayitlar = [];
   for (const [ad, zamanSirasi] of [['Eğitmenler', 6], ['Katılımcılar', 0]]) {
@@ -106,13 +111,20 @@ function ciftleriTasi_(kitap) {
     sayfa.getRange(2, 1, n, sayfa.getLastColumn()).getValues().forEach((satir, i) => {
       const posta = String(satir[3]).trim().toLowerCase();
       if (!satir[1] || !posta) return;
-      kayitlar.push({ad, sayfa, no: i + 2, satir, posta, zaman: zaman_(satir[zamanSirasi]) || Infinity});
+      const izler = [posta];
+      if (ad === 'Eğitmenler' && satir[7]) izler.push(adVeFoto_(satir[2], satir[7]));
+      kayitlar.push({ad, sayfa, no: i + 2, satir, izler, zaman: zaman_(satir[zamanSirasi]) || Infinity});
     });
   }
   // Zamanı okunamayan iki kayıtta fark NaN olur, o zaman tablodaki sıra geçerlidir.
   kayitlar.sort((a, b) => a.zaman - b.zaman || a.no - b.no);
   const ilk = new Map();
-  const fazla = kayitlar.filter(k => ilk.has(k.posta) || !ilk.set(k.posta, k));
+  const fazla = [];
+  for (const k of kayitlar) {
+    k.kalan = k.izler.map(iz => ilk.get(iz)).find(Boolean);
+    if (k.kalan) fazla.push(k);
+    for (const iz of k.izler) if (!ilk.has(iz)) ilk.set(iz, k.kalan || k);
+  }
   if (!fazla.length) return;
   let arsiv = kitap.getSheetByName('Silinen başvurular');
   if (!arsiv) {
@@ -121,8 +133,7 @@ function ciftleriTasi_(kitap) {
     arsiv.getRange(1, 1, 1, 5).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
   }
   for (const k of fazla) {
-    const kalan = ilk.get(k.posta);
-    arsiv.appendRow([new Date(), k.ad, kalan.satir[1], kalan.ad].concat(k.satir));
+    arsiv.appendRow([new Date(), k.ad, k.kalan.satir[1], k.kalan.ad].concat(k.satir));
   }
   // Önce arşiv yazılsın. Satır numaraları kaymasın diye alttan başlayarak sil.
   SpreadsheetApp.flush();
@@ -548,11 +559,12 @@ function kisi_(kitap, istek, mevcutPosta) {
     return {error: 'Adınızı ve e-posta adresinizi kontrol edin.'};
   }
   if (posta === mevcutPosta) return {ad, posta};
+  const iz = adVeFoto_(ad, istek.picture);
   const kayitli = sayfaAdi => satirlar_(sayfa_(kitap, sayfaAdi))
-    .some(r => r[1] && r[3].trim().toLowerCase() === posta);
+    .some(r => r[1] && (r[3].trim().toLowerCase() === posta || (iz && adVeFoto_(r[2], r[7]) === iz)));
   const egitmen = kayitli('Eğitmenler');
   if (egitmen || kayitli('Katılımcılar')) {
-    return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle zaten bir ' + (egitmen ? 'eğitmen' : 'katılımcı') +
+    return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle ' + (egitmen ? 'veya aynı ad ve fotoğrafla zaten bir eğitmen' : 'zaten bir katılımcı') +
       ' başvurusu var. Bir kişi yalnızca bir odaya, eğitmen veya katılımcı olarak başvurabilir. ' +
       (egitmen ? 'Değişiklik için organizatöre yazın.' : 'Odanızı değiştirmek için önce o başvuruyu iptal edin.')};
   }

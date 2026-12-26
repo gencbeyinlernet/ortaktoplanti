@@ -130,7 +130,9 @@ function renderRanking() {
   for (const button of $("#rankBy").children) {
     const key = button.dataset.key;
     button.setAttribute("aria-pressed", key === rankBy);
-    const count = known.reduce((sum, room) => sum + rankValue(room, key), 0);
+    // Eğitmenler yüklendiyse başvuru yerine kişi sayısını göster.
+    const count = key === "teacherCount" && !missingTeachers().length
+      ? teacherPeople().length : known.reduce((sum, room) => sum + rankValue(room, key), 0);
     button.querySelector("strong").textContent = known.length ? count : "–";
   }
   const teacherView = rankBy === "teacherCount";
@@ -186,6 +188,20 @@ function renderRanking() {
   }
 }
 
+// Birden fazla odada adı geçen eğitmen listede bir kez yer alır.
+function teacherPeople() {
+  const people = new Map();
+  for (const room of rooms) {
+    for (const teacher of room.teachers || []) {
+      const key = normalize(teacher.name).replace(/\s+/g, " ");
+      if (!people.has(key)) people.set(key, {...teacher, rooms: new Set()});
+      people.get(key).rooms.add(room);
+    }
+  }
+  return [...people.values()].map(person => ({...person, rooms: [...person.rooms]}))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
+
 let teachersLoading = false;
 let teachersFailed = false;
 let shownTeachers = "";
@@ -222,21 +238,21 @@ async function loadTeachers() {
 }
 
 function renderTeachers() {
-  const teachers = rooms.flatMap(room => (room.teachers || []).map(teacher => ({...teacher, room})))
-    .sort((a, b) => a.name.localeCompare(b.name, "tr") || a.room.title.localeCompare(b.room.title, "tr"));
+  const teachers = teacherPeople();
+  const loaded = rooms.reduce((sum, room) => sum + (room.teachers?.length || 0), 0);
   const total = rooms.reduce((sum, room) => sum + (room.teacherCount || 0), 0);
   const status = $("#rankStatus");
   $("#rankRetry").hidden = !loadError && !teachersFailed;
   if (!live) status.textContent = "Başvuru sistemi bağlı değil.";
   else if (teachersLoading || pendingCounts || (!lastUpdate && !loadError)) status.textContent = "Eğitmenler yükleniyor…" +
-    (teachers.length ? " " + teachers.length + "/" + total : "");
+    (loaded ? " " + loaded + "/" + total : "");
   else if (loadError || teachersFailed) status.textContent = teachers.length
-    ? "Bazı eğitmenler alınamadı. " + teachers.length + "/" + total + " gösteriliyor." : "Eğitmen listesi alınamadı.";
+    ? "Bazı eğitmenler alınamadı. " + loaded + "/" + total + " başvuru gösteriliyor." : "Eğitmen listesi alınamadı.";
   else if (!teachers.length) status.textContent = "Henüz eğitmen başvurusu yok.";
   else status.textContent = "Ada göre sıralı. Odasını açmak için eğitmene dokunun.";
 
   // Liste aynıysa fotoğrafları yeniden çizme.
-  const key = teachers.map(teacher => teacher.room.id + teacher.id + teacher.name).join();
+  const key = teachers.map(teacher => teacher.id + teacher.name + teacher.rooms.map(room => room.id)).join();
   if (key === shownTeachers) return;
   shownTeachers = key;
   const list = $("#teacherList");
@@ -248,14 +264,14 @@ function renderTeachers() {
     photo.alt = "";
     photo.src = teacher.photo;
     const caption = node("span", teacher.name);
-    caption.append(node("em", teacher.room.title));
+    caption.append(node("em", teacher.rooms.map(room => room.title).join(", ")));
     button.append(photo, caption, node("i", "\uEA1F"));
     button.lastChild.setAttribute("aria-hidden", "true");
     button.className = "teacher";
     button.dataset.id = teacher.id;
     button.onclick = () => {
       popular.close();
-      openRoom(rooms.find(room => room.id === teacher.room.id) || teacher.room);
+      openRoom(rooms.find(room => room.id === teacher.rooms[0].id) || teacher.rooms[0]);
     };
     item.append(button);
     return item;

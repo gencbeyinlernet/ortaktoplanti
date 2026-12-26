@@ -27,7 +27,7 @@ textarea { width:100%; height:160px; font:13px monospace }
       <li><b>Dağıt → Dağıtımları yönet</b> menüsünden sitede kullandığınız web uygulamasını seçin. Kalem simgesine basın. <b>Sürüm → Yeni sürüm → Dağıt</b> yolunu izleyin.</li>
       <li><a href="./#odalar"><u>Eğitim odalarını açın</u></a> ve sayfayı yenileyin. Kartlardaki sayıları tablonuzla karşılaştırın.</li>
     </ol>
-    <p>Bir kişi artık tek başvuru yapabilir. Betik ilk çalıştığında aynı e-posta adresinin <b>en eski</b> başvurusunu bırakır. Diğerlerini <b>Silinen başvurular</b> sekmesine taşır. Güncellemeden önce <b>Dosya → Kopya oluştur</b> ile tablonuzu yedekleyin.</p>
+    <p>Bir kişi artık tek başvuru yapabilir. Betik ilk çalıştığında aynı e-posta adresinin <b>en eski</b> başvurusunu bırakır. Diğerlerini <b>Silinen başvurular</b> sekmesine taşır. Sitedeki eğitmen listesinde hâlâ iki odayla görünen biri varsa farklı bir e-posta kullanmıştır, fazla satırı <b>Eğitmenler</b> sekmesinden siz silin. Güncellemeden önce <b>Dosya → Kopya oluştur</b> ile tablonuzu yedekleyin.</p>
     <p>Diğer kayıtlarınız ve web uygulaması adresiniz korunur. <b>kurulum</b> işlevini tekrar çalıştırmanız gerekmez. Site ilk açıldığında tabloya <b>Eğitim bağlantısı</b> ve <b>Başvuru kodu</b> sütunları eklenir, önceki başvurulara da kod verilir.</p>
   </section>
   <section>
@@ -58,7 +58,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=11", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=12", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;
