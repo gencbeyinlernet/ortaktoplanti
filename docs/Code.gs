@@ -8,7 +8,7 @@ const basliklar = {
 // Bu sütunlar eski tablolara sona eklenir. Yerleri başlıklarından bulunur.
 const ekBaslik = {
   'Odalar': ['Eğitim bağlantısı'],
-  'Eğitmenler': ['Başvuru kodu'],
+  'Eğitmenler': ['Başvuru kodu', 'Eğitim içeriği'],
   'Katılımcılar': ['Başvuru kodu', 'Katılım durumu', 'Son onay']
 };
 // Katılım durumları. İlk başvuran KONTENJAN kadar kişi asil, sonrakiler yedektir.
@@ -61,7 +61,7 @@ function tabloyuGuncelle_(kitap) {
       if (sutun > sayfa.getMaxColumns()) sayfa.insertColumnAfter(sutun - 1);
       sayfa.getRange(1, sutun).setValue(baslik)
         .setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
-      sayfa.setColumnWidth(sutun, ad === 'Odalar' ? 320 : 160);
+      sayfa.setColumnWidth(sutun, ad === 'Odalar' || baslik === 'Eğitim içeriği' ? 320 : 160);
       if (baslik === 'Son onay') {
         sayfa.getRange(2, sutun, sayfa.getMaxRows() - 1, 1).setNumberFormat('dd.MM.yyyy HH:mm');
       }
@@ -160,7 +160,11 @@ function basvurular_(sayfa, odaKodu) {
   const kodlar = sutun(ekSutun_(sayfa, 'Başvuru kodu'));
   const liste = satirlar.map((satir, i) => Object.assign(satir, {no: i + 2, kod: String(kodlar[i][0])}))
     .filter(satir => satir[1] === odaKodu);
-  if (sayfa.getName() !== 'Katılımcılar') return liste;
+  if (sayfa.getName() === 'Eğitmenler') {
+    const icerikler = sutun(ekSutun_(sayfa, 'Eğitim içeriği'));
+    for (const satir of liste) satir.icerik = String(icerikler[satir.no - 2][0]).trim();
+    return liste;
+  }
   const durumlar = sutun(ekSutun_(sayfa, 'Katılım durumu'));
   const sonlar = sutun(ekSutun_(sayfa, 'Son onay'));
   const zamanlar = sutun(1);
@@ -295,6 +299,15 @@ function metin_(deger, sinir) {
   return s;
 }
 
+// Eğitmenin anlatacağı konular. Satırlar korunur, formül sayılabilecek başlangıçlar temizlenir.
+const ICERIK_HATASI = {error: 'Eğitimde anlatacağınız konuları en az 20, en fazla 600 karakterle yazın.'};
+function icerik_(deger) {
+  if (typeof deger !== 'string') return '';
+  const s = deger.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f]/g, ' ')
+    .replace(/^[ ]*[-*][ ]+/gm, '• ').replace(/\n{3,}/g, '\n\n').replace(/^[\s=+@'\-]+/, '').trim();
+  return s.length < 20 || s.length > 600 ? '' : s;
+}
+
 // Eğitmen varsa seçim zorunludur. Boş tercih yalnızca henüz eğitmen yokken geçerlidir.
 function tercih_(secilen, egitmenler) {
   if (secilen === '' && !egitmenler.length) return ['Tercih yok', ''];
@@ -328,7 +341,7 @@ function islem_(istek, kilitle) {
   const katilimcilar = basvurular_(katilimciSayfasi, oda.id);
   if (istek.action === 'room_detail') {
     // Yalnızca herkese açık alanları döndür.
-    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7]}));
+    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik}));
     const names = katilimcilar.map(r => r[2]);
     return {data: {teachers, names}};
   }
@@ -350,9 +363,11 @@ function islem_(istek, kilitle) {
         !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(resim)) {
       return {error: 'Eğitim başlığını ve profil fotoğrafını kontrol edin.'};
     }
+    const icerik = icerik_(istek.content);
+    if (!icerik) return ICERIK_HATASI;
     const sayim = '=COUNTIF(\'Katılımcılar\'!F:F;INDIRECT("A"&ROW()))';
     basvuruEkle_(egitmenSayfasi, [Utilities.getUuid(), oda.id, kisi.ad, kisi.posta, ders, sayim, new Date(), resim],
-      {'Başvuru kodu': kod});
+      {'Başvuru kodu': kod, 'Eğitim içeriği': icerik});
   } else {
     const tercih = tercih_(istek.choice, egitmenler);
     if (!tercih) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
@@ -374,7 +389,8 @@ function basvurum_(kitap, oda, istek, kilitle) {
   const sure = onaySaati_(kitap) * 3600000;
   const sayfa = sayfa_(kitap, 'Katılımcılar');
   const sirali = () => siraliKatilimcilar_(sayfa, oda.id, Boolean(link), sure, kilitle);
-  const egitmenler = basvurular_(sayfa_(kitap, 'Eğitmenler'), oda.id);
+  const egitmenSayfasi = sayfa_(kitap, 'Eğitmenler');
+  const egitmenler = basvurular_(egitmenSayfasi, oda.id);
   let katilimcilar = sirali();
   let kayit = katilimcilar.find(r => r.kod === kod);
   const egitmen = kayit ? null : egitmenler.find(r => r.kod === kod);
@@ -384,10 +400,21 @@ function basvurum_(kitap, oda, istek, kilitle) {
     memberCount: katilimcilar.length, teacherCount: egitmenler.length
   };
   if (egitmen) {
-    if (istek.action !== 'my_application') {
-      return {error: 'Eğitmen başvurusunu değiştirmek için organizatöre yazın.'};
+    if (istek.action === 'update_application') {
+      // Eğitmen yalnızca eğitim içeriğini değiştirebilir.
+      if (!oda.open) return {code: 'CLOSED', error: 'Başvurular kapandığı için değişiklik yapılamaz.'};
+      const icerik = icerik_(istek.content);
+      if (!icerik) return ICERIK_HATASI;
+      egitmenSayfasi.getRange(egitmen.no, ekSutun_(egitmenSayfasi, 'Eğitim içeriği')).setValue(icerik);
+      SpreadsheetApp.flush();
+      egitmen.icerik = icerik;
+    } else if (istek.action !== 'my_application') {
+      return {error: 'Eğitmen başvurusunu iptal etmek için organizatöre yazın.'};
     }
-    return {data: {...ortak, role: 'teacher', name: egitmen[2], mail: egitmen[3], choice: null, teacherName: '', link}};
+    return {data: {
+      ...ortak, role: 'teacher', name: egitmen[2], mail: egitmen[3],
+      choice: null, teacherName: '', content: egitmen.icerik, link
+    }};
   }
 
   if (istek.action === 'cancel_application') {
@@ -465,6 +492,7 @@ function odaListesi_(kitap, odalar, katalog, son) {
     teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
     hasCodes: true, // Site, başvuru kodunu, düzenlemeyi ve toplu eğitmen listesini buna göre kullanır.
     waitlist: true, // Site, 100 kişiden sonra yedek başvuru almayı buna göre açar.
+    teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
     confirmHours,
     deadline: son ? son.toISOString() : null,
     memberCount: katilim.get(oda.id) || 0,

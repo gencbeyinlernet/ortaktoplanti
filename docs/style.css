@@ -535,6 +535,8 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #members h3 { font-size: .94rem; margin: 8px 0 }
 .teacher { display: flex; gap: 11px; align-items: center; margin: 9px 0; overflow-wrap: anywhere; min-width: 0 }
 .teacher img, #preview { flex: none; width: 38px; height: 38px; border-radius: 50%; object-fit: cover }
+.teacher:has(.topics) { align-items: flex-start }
+.topics { display: block; margin-top: 3px; font-size: .84rem; font-weight: 500; line-height: 1.5; white-space: pre-line }
 .teacher em { display: block; font-size: .8rem; font-weight: 500; font-style: normal }
 .registration { min-width: 0; padding: 35px 40px 32px; align-self: center }
 .registration small { color: #146a67 }
@@ -563,7 +565,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 .field input { padding: 13px 12px 13px 45px; margin: 0; border: 1px solid #d9e0e6; border-radius: 11px }
 .field input::placeholder { color: #738291; font-size: .91rem }
 .field input:focus { outline: none; border-color: #177875; box-shadow: 0 0 0 3px #17787517 }
-#options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; max-height: 165px; overflow: auto; padding: 2px }
+#options { display: grid; gap: 8px; max-height: 340px; overflow: auto; padding: 2px }
 #options label {
   display: flex;
   align-items: center;
@@ -576,10 +578,20 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
   margin: 0;
   font-size: .84rem;
 }
-#options label:only-child { grid-column: 1/-1 }
 #options label:hover, #options label:has(:checked), .upload:hover { border-color: #197b75; background: #effaf7 }
+#options label:has(.topics) { align-items: flex-start }
 #options input { width: 17px; height: 17px; flex: none; margin: 0; padding: 0; accent-color: #126762 }
 #options .teacher { margin: 0 }
+.registration textarea { display: block; width: 100%; margin-top: 7px; padding: 12px 14px; font: inherit; font-size: .95rem; font-weight: 500; line-height: 1.5; color: inherit; background: #fff; border: 1px solid #d9e0e6; border-radius: 11px; resize: vertical }
+.registration textarea::placeholder { color: #738291 }
+.registration textarea:focus { outline: none; border-color: #177875; box-shadow: 0 0 0 3px #17787517 }
+.registration textarea:read-only { background: #f4f6f7 }
+#room .note { display: block; margin: 6px 0 0; font-size: .82rem; font-weight: 500; line-height: 1.5; color: var(--muted) }
+#room #choiceNote { margin: 0 0 9px }
+#contentForm { margin-top: 18px }
+#contentForm label { font-size: .86rem; font-weight: 750 }
+#saveContent { width: 100%; height: 48px; margin-top: 10px; border-radius: 12px }
+#room #contentResult { margin: 8px 0 0; font-size: .87rem; font-weight: 650 }
 .upload {
   display: flex;
   align-items: center;
@@ -608,7 +620,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #room .privacy { display: flex; gap: 8px; margin: 18px 0 0; font-size: .78rem; line-height: 1.5 }
 .privacy i { font-size: 1rem; margin-top: 2px; color: #176964 }
 #submit, #start, #openCode, #join, #edit, #confirmYes { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
-#submit span { font: inherit }
+#submit span, dialog .passive span { font: inherit }
 .registration h3:focus { outline: none }
 .textButton { color: #126762; font-size: .87rem; font-weight: 700; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px }
 .textButton:hover { color: #08403d }
@@ -638,7 +650,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inline: 14px; gap: 10px; border-radius: 12px; border: 1px dashed #9fb0bd; background: #f1f4f6; color: #4a5c6d; opacity: 1 }
 .notice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin: 0 0 20px; background: #fdf0d3; border-left: 4px solid #c98a1b; border-radius: 10px; color: #4d3408 }
 .notice > i { flex: none; font-size: 1.35rem; color: #7d5211 }
-#room .notice p { margin: 0; font-size: .9rem; line-height: 1.5 }
+#room .notice p { margin: 0; color: inherit; font-size: .9rem; line-height: 1.5 }
 .notice strong { display: block }
 #fields .notice { margin: 18px 0 0 }
 .danger, .danger:hover { color: #a3331d }
@@ -698,7 +710,6 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .roomInfo { padding-inline: 22px }
   #roomArt { margin-inline: -22px; width: calc(100% + 44px) }
   #roomCapacity .counts { font-size: .82rem }
-  #options { grid-template-columns: 1fr }
 }
 @media (max-width:760px) {
   #room { width: min(96vw, 540px); max-height: 95dvh; border-radius: 19px }

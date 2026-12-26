@@ -548,6 +548,12 @@ function showMembers(detail, roomTitle, chosen) {
     photo.src = teacher.photo;
     const caption = node("span", teacher.name);
     if (teacher.course && teacher.course !== roomTitle) caption.append(node("em", teacher.course));
+    // Eski betik eğitim içeriğini göndermez.
+    if (teacher.content !== undefined) {
+      const topics = node("span", teacher.content || "Eğitim içeriği henüz eklenmedi.");
+      topics.className = "topics";
+      caption.append(topics);
+    }
     row.append(photo, caption);
     members.append(row);
     const option = node("label");
@@ -587,6 +593,9 @@ function updateFields() {
   const blocked = !teacher && !editing && ((full && !waitlist) || needsTeacher(currentRoom.room));
   $("#teacherFields").hidden = !teacher;
   $("#photo").disabled = !teacher;
+  const asksContent = teacher && currentRoom.room.teacherContent;
+  $("#contentField").hidden = $("#content").disabled = !asksContent;
+  $("#choiceNote").hidden = !currentRoom.room.teacherContent;
   $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked || noTeacher;
   $("#fields").hidden = $("#submit").disabled = blocked;
   $("#pending").hidden = teacher || !(blocked || noTeacher || waitlist);
@@ -729,6 +738,9 @@ function showApplication(session, application, title) {
   } else if (member && !application.choice && room.teacherCount) {
     state = "Odaya eğitmen katıldı";
     hint = "Başvurunuzu düzenleyerek eğitmeninizi seçebilirsiniz.";
+  } else if (application.content === "") {
+    state = "Eğitim içeriğinizi yazın";
+    hint = "Bu alan zorunludur. Katılımcılar eğitmenini anlatacağı konulara bakarak seçer.";
   }
   // Aynı metni yeniden yazıp ekran okuyucuda tekrar okutma.
   if ($("#linkState").textContent !== state) $("#linkState").textContent = state;
@@ -745,6 +757,13 @@ function showApplication(session, application, title) {
   $("#joinSoon span").textContent = status === "called"
     ? "Onaylayınca eğitim bağlantısı burada açılacak" : "Eğitim bağlantısı burada yer alacaktır";
   $("#edit").hidden = !member || !room.open;
+  // Eğitmen içeriğini başvurular açıkken yazar veya değiştirir.
+  const content = $("#myContent");
+  $("#contentForm").hidden = application.content === undefined || (!room.open && !application.content);
+  $("#saveContent").hidden = content.readOnly = !room.open;
+  // Kendiliğinden yenileme, henüz kaydedilmemiş yazıyı silmesin.
+  if (session.content === undefined || content.value === session.content) content.value = application.content ?? "";
+  session.content = application.content;
   // Bağlantı paylaşıldıktan sonra bunun yerini "Katılamayacağım" alır. Eski betik iptali desteklemez.
   $("#cancel").hidden = !status || application.linkShared;
   if ($("#cancel").hidden) $("#cancelBox").hidden = true;
@@ -780,6 +799,34 @@ async function answerAttendance(attending) {
 }
 $("#confirmYes").onclick = () => answerAttendance(true);
 $("#confirmNo").onclick = () => answerAttendance(false);
+
+$("#contentForm").onsubmit = async event => {
+  event.preventDefault();
+  const session = currentRoom;
+  if (session.submitting) return;
+  session.submitting = true;
+  $("#saveContent").disabled = $("#myContent").readOnly = true;
+  $("#contentResult").textContent = "Kaydediliyor…";
+  let message = "Eğitim içeriğiniz kaydedildi.";
+  let updated;
+  try {
+    const data = {rid: session.room.id, code: session.application.code, content: $("#myContent").value};
+    updated = await rpc("update_application", data);
+  } catch (error) {
+    message = error.message;
+  }
+  session.submitting = false;
+  $("#saveContent").disabled = $("#myContent").readOnly = false;
+  if (currentRoom !== session) return;
+  if (updated) {
+    session.content = undefined;
+    showApplication(session, updated);
+    readDetail(session.room).then(detail => {
+      if (currentRoom === session) showMembers(detail, session.room.title);
+    }, () => {});
+  }
+  $("#contentResult").textContent = message;
+};
 
 $("#cancel").onclick = () => {
   $("#cancelResult").textContent = "";
@@ -851,6 +898,7 @@ async function openRoom(room, submittedRole) {
   }
   if (submittedRole && room.hasCodes) $("#nextStep").textContent += " Başvuru kodunuz: " + codes[room.id];
   $("#confirmResult").textContent = "";
+  $("#contentResult").textContent = "";
   $("#cancelBox").hidden = true;
   if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
   $("#retry").hidden = true;
@@ -1068,6 +1116,7 @@ form.onsubmit = async event => {
       return;
     }
     if (file) application.picture = await profilePhoto(file);
+    if (teacher && room.teacherContent) application.content = $("#content").value;
     if (!teacher && legacyCounts) {
       await readDetail(room);
       if (room.memberCount >= capacity) throw Error("Kontenjan doldu.");

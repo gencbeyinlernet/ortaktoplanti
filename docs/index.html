@@ -75,11 +75,11 @@
             <div class="stepArt" aria-hidden="true"></div>
             <div data-path="member">
               <h3>Eğitmeninizi seçin</h3>
-              <p>Adınızı, soyadınızı ve e-posta adresinizi girin. Tercih ettiğiniz eğitmeni seçip “Başvuruyu gönder” düğmesine basın. Odada henüz eğitmen yoksa seçim yapmadan başvurabilirsiniz.</p>
+              <p>Adınızı, soyadınızı ve e-posta adresinizi girin. Eğitmenlerin anlatacağı konuları okuyun, birini seçip “Başvuruyu gönder” düğmesine basın. Odada henüz eğitmen yoksa seçim yapmadan başvurabilirsiniz.</p>
             </div>
             <div data-path="teacher" hidden>
               <h3>Başvurunuzu gönderin</h3>
-              <p>Adınızı, soyadınızı ve e-posta adresinizi girin. Profil fotoğrafınızı yükleyip başvurunuzu gönderin. Eğitim adı odadan alınır.</p>
+              <p>Adınızı, soyadınızı ve e-posta adresinizi girin. Profil fotoğrafınızı yükleyin ve eğitimde anlatacağınız konuları yazın. Katılımcılar eğitmenini bu içeriğe bakarak seçer.</p>
             </div>
           </li>
           <li>
@@ -113,7 +113,7 @@
           </details>
           <details>
             <summary>Bilgilerimi kimler görebilir?</summary>
-            <p>Odayı ziyaret eden herkes adınızı, soyadınızı ve toplam katılımcı sayısını görebilir. Eğitmenlerin profil fotoğrafları da görünür. E-posta adreslerini, kimin hangi eğitmeni seçtiğini ve tercih sayılarını yalnızca organizatör görebilir.</p>
+            <p>Odayı ziyaret eden herkes adınızı, soyadınızı ve toplam katılımcı sayısını görebilir. Eğitmenlerin profil fotoğrafları ve eğitim içerikleri de görünür. E-posta adreslerini, kimin hangi eğitmeni seçtiğini ve tercih sayılarını yalnızca organizatör görebilir.</p>
           </details>
           <details>
             <summary>100 kişilik kontenjan dolunca ne olur?</summary>
@@ -230,12 +230,17 @@
                 <i aria-hidden="true">&#xEB47;</i>
               </span>
             </label>
+            <label id="contentField">Eğitimde anlatacağınız konular
+              <textarea id="content" aria-describedby="contentNote" required minlength="20" maxlength="600" rows="5" placeholder="Örneğin: temel kavramlar, adım adım uygulama, birlikte yapılacak örnek proje"></textarea>
+              <span class="note" id="contentNote">Zorunlu alan, en az 20 karakter. Katılımcılar eğitmenini bu içeriğe bakarak seçer.</span>
+            </label>
             <fieldset id="teacherChoice">
               <legend>Eğitmen tercihiniz</legend>
+              <p class="note" id="choiceNote">Eğitmenlerin anlatacağı konuları okuyup birini seçin.</p>
               <div id="options"></div>
             </fieldset>
             <div class="notice" id="sameTime"><i aria-hidden="true">&#xEA52;</i><p><strong>Bütün eğitimler aynı gün ve aynı saatte yapılacak.</strong> Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
-            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız, soyadınız ve varsa eğitmen fotoğrafınız herkese açıktır. E-postanızı ve tercihinizi yalnızca organizatör görür.</span></p>
+            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız ve soyadınız herkese açıktır. Eğitmenlerin fotoğrafı ve eğitim içeriği de görünür. E-postanızı ve tercihinizi yalnızca organizatör görür.</span></p>
             <button id="submit" class="primary"><span id="submitLabel">Başvuruyu gönder</span> <i aria-hidden="true">&#xEA1F;</i></button>
           </div>
           <p id="result" role="status"></p>
@@ -260,10 +265,16 @@
             <i aria-hidden="true"></i>
             <div><strong id="linkState"></strong><p id="linkHint"></p></div>
           </div>
+          <button id="confirmYes" class="primary" hidden><i aria-hidden="true">&#xEA5E;</i> Eğitime katılacağım</button>
           <button id="joinSoon" class="primary passive" disabled><i aria-hidden="true">&#xEADE;</i> <span></span></button>
           <a id="join" class="primary" target="_blank" rel="noopener noreferrer" hidden>Eğitime katıl <i aria-hidden="true">&#xEADE;</i></a>
-          <button id="confirmYes" class="primary" hidden><i aria-hidden="true">&#xEA5E;</i> Eğitime katılacağım</button>
           <p id="confirmResult" role="status"></p>
+          <form id="contentForm" hidden>
+            <label for="myContent">Eğitimde anlatacağınız konular</label>
+            <textarea id="myContent" required minlength="20" maxlength="600" rows="5" placeholder="Örneğin: temel kavramlar, adım adım uygulama, birlikte yapılacak örnek proje"></textarea>
+            <button id="saveContent" class="primary">İçeriği kaydet</button>
+            <p id="contentResult" role="status"></p>
+          </form>
           <dl>
             <div><dt>Ad soyad</dt><dd id="mineName"></dd></div>
             <div><dt>E-posta</dt><dd id="mineMail"></dd></div>
