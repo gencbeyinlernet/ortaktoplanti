@@ -93,7 +93,45 @@ nav > a, nav button:hover, #helpButton { color: var(--gold) }
 .eyebrow { color: var(--gold); gap: 13px; letter-spacing: .21em; font-size: .73rem }
 .eyebrow::before { content: ""; width: 34px; height: 1px; background: currentColor }
 h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.01; font-weight: 540 }
-h1 span { color: var(--gold) }
+/* Başlık soldan sağa yazılır, ardından altın harflerin üzerinden ara ara ışık geçer. */
+.titleOrg, .titleGold {
+  display: block;
+  width: fit-content;
+  mask: linear-gradient(90deg,black 46%,transparent 54%) 0 0 / 220% 100% no-repeat;
+  animation: titleWrite .9s .1s ease-out backwards;
+}
+.titleOrg { font-size: .43em; line-height: 1.25; letter-spacing: -.02em; margin-bottom: .45em; text-wrap: balance }
+.titleGold {
+  position: relative;
+  padding: .1em .5em .18em;
+  margin: -.1em 0 -.18em -.5em;
+  color: transparent;
+  background:
+    linear-gradient(105deg,transparent 41%,#79efe4 46%,#fffef6 50%,transparent 58%) 0 0 / 250% 100% no-repeat,
+    linear-gradient(#ffedc4 18%,var(--gold) 52%,#dc9c46 88%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: titleWrite 1.1s .6s ease-out backwards, titleShine 7s 2.4s ease-in-out infinite;
+}
+.titleGold + .titleGold { animation-delay: 1.1s, 2.7s }
+.titleGold::after {
+  content: "";
+  position: absolute;
+  right: .1em;
+  top: .12em;
+  width: .3em;
+  height: .3em;
+  background: #fff3d2;
+  clip-path: polygon(50% 0,56% 44%,100% 50%,56% 56%,50% 100%,44% 56%,0 50%,44% 44%);
+  animation: titleStar 3.5s 2.2s ease-in-out infinite;
+}
+.titleGold + .titleGold::after { top: .62em; width: .2em; height: .2em; animation-delay: 3.6s }
+@keyframes titleWrite { from { mask-position: 100% 0 } }
+@keyframes titleShine {
+  from { background-position: 100% 0, 0 0 }
+  30%, to { background-position: 0 0, 0 0 }
+}
+@keyframes titleStar { 50% { transform: scale(.35) rotate(45deg); opacity: .3 } }
 .intro p { color: #ced8e1; max-width: min(480px,95%); font-size: clamp(1rem,1.23vw,1.12rem) }
 .primary, .secondary, #filters button {
   width: fit-content;
@@ -663,6 +701,8 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
   .questions { grid-template-columns: 1fr }
   .eyebrow { justify-content: center }
   .eyebrow::before { display: none }
+  .titleOrg, .titleGold { margin-inline: auto }
+  .titleOrg { font-size: .5em }
   h1 { font-size: clamp(2.45rem,10.6vw,3.6rem); margin: 14px 0 }
   .toolbar { flex-wrap: wrap; gap: 8px }
   .toolbar h2 { font-size: clamp(1.25rem,5.9vw,1.9rem); gap: 6px }
@@ -701,7 +741,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 }
 @media (prefers-reduced-motion: reduce) {
   .card:hover, .card:hover .cover::before { transform: none }
-  .cover.playing::before { animation: none }
+  .cover.playing::before, .titleOrg, .titleGold, .titleGold::after { animation: none !important }
   html { scroll-behavior: auto }
   * { transition: none !important }
 }
