@@ -16,7 +16,7 @@ function node(tag, value = "") {
 
 async function rpc(name, data = {}) {
   // Kayıt işlemlerini yarıda kesme. Sonucu belirsiz kalır.
-  if (name === "apply_room" || name === "update_application") return requestData(name, data);
+  if (["apply_room", "update_application", "cancel_application", "confirm_attendance"].includes(name)) return requestData(name, data);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -68,9 +68,10 @@ function setArt(element, art) {
 const capacity = 100;
 let deadline = settings.deadline ? Date.parse(settings.deadline) : null;
 const expired = () => deadline !== null && Date.now() >= deadline;
-const deadlineText = () => new Date(deadline).toLocaleString("tr-TR", {
+const dateText = value => new Date(value).toLocaleString("tr-TR", {
   day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
 });
+const deadlineText = () => dateText(deadline);
 
 // Başvuru kodları yalnızca bu tarayıcıda, oda koduna göre saklanır.
 let codes = {};
@@ -99,6 +100,11 @@ const ranking = $("#ranking");
 let lastUpdate;
 let refreshing = false;
 const refreshInterval = 30000;
+const isFull = room => room.memberCount >= capacity;
+// Yeni betik 100 kişiden sonra yedek başvuru alır. Eski betik katılımcı başvurusunu kapatır.
+const reserves = room => room.waitlist ? Math.max(0, room.memberCount - capacity) : 0;
+const memberText = room => Math.min(room.memberCount, room.waitlist ? capacity : Infinity) + " katılımcı" +
+  (reserves(room) ? " · " + reserves(room) + " yedek" : "");
 const hasCounts = room => Number.isInteger(room.memberCount) && Number.isInteger(room.teacherCount);
 // Eski Apps Script sürümü eğitmensiz odada katılımcı kaydetmez.
 const needsTeacher = room => !room.teacherCount && !room.teacherOptional;
@@ -163,8 +169,8 @@ function renderRanking() {
     setArt(thumbnail, room.art);
     const content = node("span", room.title);
     const remaining = Math.max(0, capacity - room.memberCount);
-    const availability = remaining ? remaining + " yer kaldı" : "Kontenjan doldu";
-    content.append(node("em", room.memberCount + " katılımcı · " + room.teacherCount + " eğitmen"),
+    const availability = remaining ? remaining + " yer kaldı" : room.waitlist ? "Yedek liste açık" : "Kontenjan doldu";
+    content.append(node("em", memberText(room) + " · " + room.teacherCount + " eğitmen"),
       node("em", room.open ? availability : "Başvuru kapalı"));
     const total = node("strong", rankValue(room, rankBy));
     total.append(node("em", rankLabels[rankBy]));
@@ -297,17 +303,19 @@ let pendingCounts = 0;
 
 function renderCapacity(element, room) {
   const known = Number.isInteger(room.memberCount);
-  const full = known && room.memberCount >= capacity;
+  const full = known && isFull(room);
   const remaining = Math.max(0, capacity - room.memberCount);
   const view = $("#capacityTemplate").content.cloneNode(true);
-  view.querySelector(".participants").textContent = (known ? room.memberCount : "–") + "/" + capacity;
+  view.querySelector(".participants").textContent = (known ? room.memberCount - reserves(room) : "–") + "/" + capacity;
   view.querySelector(".instructors").textContent = room.teacherCount ?? "–";
   const progress = view.querySelector("progress");
   progress.hidden = !known;
-  if (known) progress.value = room.memberCount;
+  if (known) progress.value = Math.min(room.memberCount, capacity);
   const status = view.querySelector(".available");
   if (room.open === false) status.textContent = "Başvuru kapalı";
-  else if (known) status.textContent = full ? "Kontenjan doldu" : remaining + " yer kaldı";
+  else if (known && !full) status.textContent = remaining + " yer kaldı";
+  else if (known) status.textContent = !room.waitlist ? "Kontenjan doldu"
+    : reserves(room) ? reserves(room) + " yedek" : "Yedek liste açık";
   else if (room.open) status.textContent = room.countFailed ? "Sayı alınamadı" : "Yükleniyor…";
   element.classList.toggle("full", full);
   element.replaceChildren(view);
@@ -321,7 +329,8 @@ function updateCard(room) {
   const applied = room.hasCodes && codes[room.id];
   badge.hidden = !room.open && !applied;
   if (applied) badge.textContent = "Başvurunuz var";
-  else badge.textContent = room.memberCount >= capacity || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
+  else if (isFull(room) && room.waitlist) badge.textContent = "Yedek başvuru";
+  else badge.textContent = isFull(room) || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
 
 function readDetail(room) {
@@ -552,7 +561,11 @@ function showMembers(detail, roomTitle, chosen) {
     options.append(option);
   }
   if (!detail.teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
-  members.append(node("h3", "Katılımcılar (" + detail.names.length + ")"), node("p", detail.names.join(", ")));
+  // Adlar başvuru sırasındadır. İlk 100 kişi asil listededir.
+  const main = detail.names.slice(0, capacity);
+  const waiting = detail.names.slice(capacity);
+  members.append(node("h3", "Katılımcılar (" + main.length + ")"), node("p", main.join(", ")));
+  if (waiting.length) members.append(node("h3", "Yedekler (" + waiting.length + ")"), node("p", waiting.join(", ")));
   $("#roster").hidden = false;
 }
 
@@ -568,17 +581,23 @@ window.addEventListener("pageshow", updateGuide);
 function updateFields() {
   const teacher = form.elements.role.value === "teacher";
   const editing = currentRoom.editing;
-  const full = !editing && currentRoom.room.memberCount >= capacity;
+  const full = !editing && isFull(currentRoom.room);
+  const waitlist = full && currentRoom.room.waitlist;
   const noTeacher = !currentRoom.room.teacherCount;
-  const blocked = !teacher && !editing && (full || needsTeacher(currentRoom.room));
+  const blocked = !teacher && !editing && ((full && !waitlist) || needsTeacher(currentRoom.room));
   $("#teacherFields").hidden = !teacher;
   $("#photo").disabled = !teacher;
   $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked || noTeacher;
   $("#fields").hidden = $("#submit").disabled = blocked;
-  $("#pending").hidden = teacher || !(blocked || noTeacher);
-  if (full) $("#pending").textContent = "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor.";
+  $("#pending").hidden = teacher || !(blocked || noTeacher || waitlist);
+  $("#submitLabel").textContent = editing ? "Değişiklikleri kaydet"
+    : waitlist && !teacher ? "Yedek listeye başvur" : "Başvuruyu gönder";
+  if (waitlist) $("#pending").textContent = "100 kişilik asil liste doldu. Başvurunuz yedek listeye alınacak." +
+    (noTeacher ? " Odada henüz eğitmen yok, seçim yapmadan başvurabilirsiniz." : "");
+  else if (full) $("#pending").textContent = "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor.";
   else if (blocked) $("#pending").textContent = "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
   else $("#pending").textContent = "Bu odada henüz eğitmen yok. Eğitmen seçmeden başvurabilirsiniz.";
+  $("#sameTime").hidden = teacher || Boolean(editing);
   $("#result").textContent = "";
 }
 
@@ -630,7 +649,6 @@ function showForm(session, application) {
   form.elements.role.value = application ? "member" : $('input[name="path"]:checked').value;
   $("#roleOptions").hidden = Boolean(application);
   $("#formTitle").textContent = application ? "Başvurunuzu düzenleyin" : "Odaya başvur";
-  $("#submitLabel").textContent = application ? "Değişiklikleri kaydet" : "Başvuruyu gönder";
   $("#cancelEdit").hidden = !application;
   if (application) {
     $("#fullname").value = application.name;
@@ -668,8 +686,11 @@ function showApplication(session, application, title) {
   updateCountdown();
 
   const member = application.role === "member";
-  const full = room.memberCount >= capacity;
-  $("#mineRole").textContent = member ? "Katılımcı başvurusu" : "Eğitmen başvurusu";
+  // Betik katılım durumu göndermiyorsa eski akış geçerlidir.
+  const status = member ? application.status : undefined;
+  const reserve = status === "reserve";
+  const roles = {reserve: "Yedek katılımcı", main: "Asil katılımcı", called: "Asil katılımcı", confirmed: "Asil katılımcı"};
+  $("#mineRole").textContent = member ? roles[status] || "Katılımcı başvurusu" : "Eğitmen başvurusu";
   if (title || session.panel !== "mine") $("#mineTitle").textContent = title || "Başvurunuz";
   $("#mineName").textContent = application.name;
   $("#mineMail").textContent = application.mail;
@@ -678,23 +699,33 @@ function showApplication(session, application, title) {
   $("#mineCode").textContent = application.code;
 
   const link = /^https?:\/\//i.test(application.link) ? application.link : "";
-  $("#join").hidden = !link;
-  $("#joinSoon").hidden = Boolean(link);
-  if (link) $("#join").href = link;
-  else $("#join").removeAttribute("href");
-  $("#linkBox").classList.toggle("ready", Boolean(link));
-  $("#linkBox i").textContent = link ? "\uEADE" : "\uEA70";
+  const rank = "Yedek listede " + application.reserveRank + ". sıradasınız";
+  const confirmNote = status ? " Bağlantı paylaşılınca katılımınızı bu sayfadan onaylamanız gerekir." : "";
   let state = "Başvurular devam ediyor";
-  let hint = (deadline ? "Son başvuru: " + deadlineText() + ". " : "") + "Başvurular kapandıktan sonra eğitime buradan katılacaksınız.";
+  let hint = (deadline ? "Son başvuru: " + deadlineText() + "." : "") +
+    (confirmNote || " Başvurular kapandıktan sonra eğitime buradan katılacaksınız.");
   if (link) {
-    state = "Eğitim bağlantınız hazır";
-    hint = "Bu bağlantıyı yalnızca bu eğitime başvuranlar görebilir. Lütfen paylaşmayın.";
+    state = status ? "Katılımınız onaylandı" : "Eğitim bağlantınız hazır";
+    hint = "Eğitime aşağıdaki düğmeden katılabilirsiniz. Bağlantıyı lütfen paylaşmayın.";
+  } else if (status === "called") {
+    state = "Katılımınızı onaylayın";
+    hint = (application.confirmBy ? "Son onay: " + dateText(application.confirmBy) + ". " : "") +
+      "Onaylamazsanız yeriniz sıradaki yedek katılımcıya geçer.";
+  } else if (status === "expired") {
+    state = "Onay süreniz doldu";
+    hint = application.canConfirm ? "Hâlâ boş yer var. Şimdi onaylarsanız eğitime katılabilirsiniz."
+      : "Yeriniz sıradaki yedek katılımcıya geçti.";
+  } else if (status === "declined") {
+    state = "Eğitime katılmayacağınızı bildirdiniz";
+    hint = application.canConfirm ? "Fikriniz değiştiyse boş yer varken yeniden onaylayabilirsiniz."
+      : "Yeriniz sıradaki yedek katılımcıya geçti.";
+  } else if (reserve) {
+    state = rank;
+    hint = "Asil listede yer açılırsa sıra size gelir ve katılımınızı bu sayfadan onaylarsınız." +
+      (application.linkShared ? " Bu sayfayı düzenli olarak kontrol edin." : "");
   } else if (!room.open) {
     state = "Eğitim bağlantısı bekleniyor";
-    hint = "Başvurular kapandı. Bağlantı eklendiğinde eğitime buradan katılacaksınız.";
-  } else if (full) {
-    state = "Kontenjan doldu, eğitim bağlantısı bekleniyor";
-    hint = "Başvurular kapanıp bağlantı eklendiğinde eğitime buradan katılacaksınız.";
+    hint = "Başvurular kapandı." + (confirmNote || " Bağlantı eklendiğinde eğitime buradan katılacaksınız.");
   } else if (member && !application.choice && room.teacherCount) {
     state = "Odaya eğitmen katıldı";
     hint = "Başvurunuzu düzenleyerek eğitmeninizi seçebilirsiniz.";
@@ -702,9 +733,99 @@ function showApplication(session, application, title) {
   // Aynı metni yeniden yazıp ekran okuyucuda tekrar okutma.
   if ($("#linkState").textContent !== state) $("#linkState").textContent = state;
   if ($("#linkHint").textContent !== hint) $("#linkHint").textContent = hint;
+  $("#linkBox").classList.toggle("ready", Boolean(link));
+  $("#linkBox i").textContent = link ? "\uEA5E" : "\uEA70";
+
+  $("#join").hidden = !link;
+  if (link) $("#join").href = link;
+  else $("#join").removeAttribute("href");
+  $("#confirmYes").hidden = !application.canConfirm;
+  $("#confirmNo").hidden = !application.linkShared || !["called", "confirmed", "reserve"].includes(status);
+  $("#joinSoon").hidden = Boolean(link) || status === "expired" || status === "declined";
+  $("#joinSoon span").textContent = status === "called"
+    ? "Onaylayınca eğitim bağlantısı burada açılacak" : "Eğitim bağlantısı burada yer alacaktır";
   $("#edit").hidden = !member || !room.open;
+  // Bağlantı paylaşıldıktan sonra bunun yerini "Katılamayacağım" alır. Eski betik iptali desteklemez.
+  $("#cancel").hidden = !status || application.linkShared;
+  if ($("#cancel").hidden) $("#cancelBox").hidden = true;
+  $("#cancelHint").textContent = "Sıranızı kaybedersiniz ve bu işlem geri alınamaz. " + (room.open
+    ? "Yeniden başvurursanız listenin sonuna eklenirsiniz."
+    : "Başvurular kapandığı için bu odaya yeniden başvuramazsınız.");
   $("#check").hidden = Boolean(link);
+  $("#check").textContent = "Durumu kontrol et";
 }
+
+async function answerAttendance(attending) {
+  const session = currentRoom;
+  if (session.submitting) return;
+  if (!attending && !confirm("Yeriniz sıradaki yedek katılımcıya geçecek. Eğitime katılmayacağınızı onaylıyor musunuz?")) return;
+  const buttons = [$("#confirmYes"), $("#confirmNo")];
+  session.submitting = true;
+  for (const button of buttons) button.disabled = true;
+  $("#confirmResult").textContent = "Kaydediliyor…";
+  let message = "";
+  try {
+    const data = {rid: session.room.id, code: session.application.code, attending};
+    const application = await rpc("confirm_attendance", data);
+    if (currentRoom === session) showApplication(session, application, "Başvurunuz");
+  } catch (error) {
+    message = error.message;
+    // Sıra bu sırada değişmiş olabilir. Güncel durumu göster.
+    const application = error.refused && await readApplication(session.room, session.application.code).catch(() => null);
+    if (application && currentRoom === session) showApplication(session, application);
+  }
+  session.submitting = false;
+  for (const button of buttons) button.disabled = false;
+  if (currentRoom === session) $("#confirmResult").textContent = message;
+}
+$("#confirmYes").onclick = () => answerAttendance(true);
+$("#confirmNo").onclick = () => answerAttendance(false);
+
+$("#cancel").onclick = () => {
+  $("#cancelResult").textContent = "";
+  $("#cancelBox").hidden = false;
+  $("#cancelTitle").focus({preventScroll: true});
+  $("#cancelBox").scrollIntoView({block: "nearest"});
+};
+$("#cancelNo").onclick = () => {
+  $("#cancelBox").hidden = true;
+  $("#cancel").focus();
+};
+$("#cancelYes").onclick = async () => {
+  const session = currentRoom;
+  const {room, application} = session;
+  if (session.submitting) return;
+  session.submitting = true;
+  $("#cancelYes").disabled = $("#cancelNo").disabled = true;
+  $("#cancelResult").textContent = "Başvurunuz siliniyor…";
+  let message = "";
+  try {
+    const counts = await rpc("cancel_application", {rid: room.id, code: application.code}).catch(error => {
+      // Yanıtı yolda kaybolan ilk istek başvuruyu silmiş olabilir.
+      if (error.code !== "NOT_FOUND") throw error;
+    });
+    if (counts) Object.assign(room, counts);
+    if (codes[room.id] === application.code) saveCode(room.id);
+    updateCard(room);
+    renderRanking();
+  } catch (error) {
+    message = error.message;
+  }
+  session.submitting = false;
+  $("#cancelYes").disabled = $("#cancelNo").disabled = false;
+  if (currentRoom !== session) return;
+  $("#cancelResult").textContent = message;
+  if (message) return;
+  renderCapacity($("#roomCapacity"), room);
+  $("#roster").hidden = true;
+  $("#successMark").hidden = $("#linkSoon").hidden = $("#retry").hidden = true;
+  $("#state").textContent = "Başvurunuz silindi.";
+  $("#nextStep").textContent = room.open
+    ? "Fikriniz değişirse başvurular açıkken yeniden başvurabilirsiniz." : "Haber verdiğiniz için teşekkür ederiz.";
+  $("#nextStep").hidden = $("#done").hidden = false;
+  showPanel(session, "outcome");
+  $("#done").focus({preventScroll: true});
+};
 
 async function openRoom(room, submittedRole) {
   const session = {room};
@@ -723,12 +844,15 @@ async function openRoom(room, submittedRole) {
   $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = $("#linkSoon").hidden = !submittedRole;
   $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
   if (submittedRole === "teacher") {
-    $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Eğitim için seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz.";
+    $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Eğitim tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
   } else if (submittedRole) {
     $("#nextStep").textContent = (room.teacherCount ? "Tercihiniz kaydedildi. Eğitim" : "Katılımcı kaydınız yapıldı. Eğitmeni ve eğitim") +
       " tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
   }
   if (submittedRole && room.hasCodes) $("#nextStep").textContent += " Başvuru kodunuz: " + codes[room.id];
+  $("#confirmResult").textContent = "";
+  $("#cancelBox").hidden = true;
+  if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
   $("#retry").hidden = true;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -762,7 +886,7 @@ async function openRoom(room, submittedRole) {
     renderCapacity($("#roomCapacity"), active);
     if (detail) showMembers(detail, active.title);
     if (application) {
-      showApplication(session, application, submittedRole && "Başvurunuz alındı");
+      showApplication(session, application, submittedRole && (application.status === "reserve" ? "Yedek başvurunuz alındı" : "Başvurunuz alındı"));
       showPanel(session, "mine", submittedRole);
     } else if (!active.open) {
       showCodeForm(session);
@@ -821,7 +945,7 @@ $("#check").onclick = async () => {
   button.textContent = "Kontrol ediliyor…";
   const application = await readApplication(session.room, session.application.code).catch(() => null);
   button.disabled = false;
-  button.textContent = application ? "Bağlantıyı kontrol et" : "Ulaşılamadı, yeniden dene";
+  button.textContent = application ? "Durumu kontrol et" : "Ulaşılamadı, yeniden dene";
   if (application && currentRoom === session && session.panel === "mine") showApplication(session, application);
 };
 
@@ -968,7 +1092,7 @@ form.onsubmit = async event => {
     if (currentRoom !== session) return;
     session.submitting = false;
     controls.forEach(control => control.disabled = false);
-    if (!teacher && !editing && (error.code === "ROOM_FULL" || room.memberCount >= capacity)) {
+    if (!teacher && !editing && (error.code === "ROOM_FULL" || (isFull(room) && !room.waitlist))) {
       room.memberCount = Math.max(room.memberCount, capacity);
       updateCard(room);
       renderCapacity($("#roomCapacity"), room);
