@@ -654,6 +654,8 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 .notice strong { display: block }
 #fields .notice { margin: 18px 0 0 }
 .danger, .danger:hover { color: #a3331d }
+#cancel { flex: 1 0 100%; margin-top: 10px; padding: 13px; border: 1px solid #d9a094; border-radius: 12px; text-decoration: none }
+#cancel:hover { background: #fdf1ee }
 #cancelBox { margin-top: 12px; padding: 18px; background: #fdf1ee; border: 1px solid #e6b8ad; border-radius: 14px }
 #cancelBox p { margin: 6px 0 14px; font-size: .87rem; line-height: 1.5 }
 #cancelBox #cancelResult { margin: 0; color: #993e29; font-weight: 650 }

@@ -787,8 +787,8 @@ function showApplication(session, application, title) {
   // Kendiliğinden yenileme, henüz kaydedilmemiş yazıyı silmesin.
   if (session.content === undefined || content.value === session.content) content.value = application.content ?? "";
   session.content = application.content;
-  // Katılımcıda, bağlantı paylaşıldıktan sonra bunun yerini "Katılamayacağım" alır. Eski betik silmeyi desteklemez.
-  $("#cancel").hidden = member ? !status || application.linkShared : !application.canCancel;
+  // Başvuru her zaman silinebilir. Eski betik silmeyi desteklemez.
+  $("#cancel").hidden = member ? !status : !application.canCancel;
   if ($("#cancel").hidden) $("#cancelBox").hidden = true;
   $("#cancelHint").textContent = (member ? "Sıranızı kaybedersiniz ve bu işlem geri alınamaz. "
     : "Adınız, fotoğrafınız ve eğitim içeriğiniz odadan kaldırılır. Bu işlem geri alınamaz. ") + (!room.open

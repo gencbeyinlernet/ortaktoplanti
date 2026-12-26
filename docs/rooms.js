@@ -129,5 +129,10 @@ const catalog = [
     id: "ot-tubitak", category: "Eğitim", art: 25,
     title: "TÜBİTAK 2204-A ve 2204-B Proje Geliştirme",
     description: "Lise (2204-A) ve ortaokul (2204-B) araştırma projeleri yarışmalarına hazırlanın. Fikrinizi araştırma sorusuna dönüştürün, yöntemini planlayın ve raporunu yazın."
+  },
+  {
+    id: "ot-iha", category: "Teknoloji", art: 26,
+    title: "İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme",
+    description: "Bir İHA’nın sensörleri ve uçuş kontrolcüsüyle nasıl kendi başına uçtuğunu inceleyin. Kamera görüntüsünden nesne algılayan örnek bir görev tasarlayın."
   }
 ];

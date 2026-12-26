@@ -18,11 +18,12 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '4';
-// Tablo güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
+const TABLO_SURUMU = '5';
+// Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
-  ['ot-arduino', 'Herkese Açık Arduino Eğitimi'],
-  ['ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme']
+  [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
+  [4, 'ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme'],
+  [5, 'ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme']
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
@@ -100,7 +101,10 @@ function yeniOdalariAc_(kitap) {
   const sayfa = sayfa_(kitap, 'Odalar');
   const n = sayfa.getLastRow() - 1;
   const kodlar = n > 0 ? sayfa.getRange(2, 1, n, 1).getDisplayValues().map(r => r[0].trim()) : [];
-  for (const [kod, baslik] of YENI_ODALAR) {
+  const onceki = Number(PropertiesService.getScriptProperties().getProperty('TABLO_SURUMU')) || 0;
+  for (const [surum, kod, baslik] of YENI_ODALAR) {
+    // Önceki güncellemede açılan odayı yönetici kapatmış olabilir, yeniden açma.
+    if (surum <= onceki) continue;
     let sira = kodlar.indexOf(kod);
     if (sira < 0) {
       // Boş satırlardaki onay kutuları da dolu sayılır. Yeni oda son oda kodunun altına yazılır.
