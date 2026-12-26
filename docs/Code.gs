@@ -5,6 +5,13 @@ const basliklar = {
   'Eğitmenler': ['Eğitmen kodu', 'Oda kodu', 'Ad soyad', 'E-posta', 'Eğitim adı', 'Tercih sayısı', 'Kayıt zamanı', 'Fotoğraf'],
   'Katılımcılar': ['Kayıt zamanı', 'Oda kodu', 'Ad soyad', 'E-posta', 'Seçilen eğitmen', 'Eğitmen kodu']
 };
+// Bu sütunlar eski tablolara sona eklenir. Yerleri başlıklarından bulunur.
+const ekBaslik = {
+  'Odalar': 'Eğitim bağlantısı',
+  'Eğitmenler': 'Başvuru kodu',
+  'Katılımcılar': 'Başvuru kodu'
+};
+const TABLO_SURUMU = '2';
 
 function kurulum() {
   const kitap = SpreadsheetApp.getActiveSpreadsheet();
@@ -31,7 +38,51 @@ function kurulum() {
     if (ad === 'Eğitmenler') sayfa.hideColumns(8);
   }
   PropertiesService.getScriptProperties().setProperty('TABLO', kitap.getId());
+  tabloyuGuncelle_(kitap);
   kitap.setActiveSheet(kitap.getSheetByName('Odalar'));
+}
+
+// Eksik sütunları ekler ve kodu olmayan eski başvurulara kod verir. Mevcut kayıtlara dokunmaz.
+function tabloyuGuncelle_(kitap) {
+  for (const ad of Object.keys(ekBaslik)) {
+    const sayfa = sayfa_(kitap, ad);
+    let sutun = ekSutun_(sayfa);
+    if (!sutun) {
+      sutun = sayfa.getLastColumn() + 1;
+      if (sutun > sayfa.getMaxColumns()) sayfa.insertColumnAfter(sutun - 1);
+      sayfa.getRange(1, sutun).setValue(ekBaslik[ad])
+        .setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
+      sayfa.setColumnWidth(sutun, ad === 'Odalar' ? 320 : 160);
+    }
+    const n = sayfa.getLastRow() - 1;
+    if (ad === 'Odalar' || n < 1) continue;
+    const tur = ad === 'Eğitmenler' ? 'E' : 'K';
+    const odaKodlari = sayfa.getRange(2, 2, n, 1).getDisplayValues();
+    const alan = sayfa.getRange(2, sutun, n, 1);
+    alan.setValues(alan.getDisplayValues().map(([kod], i) => [kod || (odaKodlari[i][0] ? yeniKod_(tur) : '')]));
+  }
+  SpreadsheetApp.flush();
+  PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+}
+
+function ekSutun_(sayfa) {
+  const satir = sayfa.getRange(1, 1, 1, sayfa.getLastColumn()).getDisplayValues()[0];
+  return satir.indexOf(ekBaslik[sayfa.getName()]) + 1;
+}
+
+// K-ABCDE-FGHJK. Baştaki harf hücrenin sayı veya tarih sayılmasını da önler.
+function yeniKod_(tur) {
+  const harfler = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const uuid = Utilities.getUuid().replace(/-/g, '');
+  // UUID'nin sabit bitler taşıyan 7. ve 9. baytlarını kullanma.
+  const kod = [0, 1, 2, 3, 4, 5, 9, 10, 11, 12]
+    .map(i => harfler[parseInt(uuid.substr(i * 2, 2), 16) % 32]).join('');
+  return tur + '-' + kod.slice(0, 5) + '-' + kod.slice(5);
+}
+
+function kod_(deger) {
+  const s = typeof deger === 'string' ? deger.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+  return /^[KE][A-HJ-NP-Z2-9]{10}$/.test(s) ? s[0] + '-' + s.slice(1, 6) + '-' + s.slice(6) : '';
 }
 
 // Sütun sırası değiştiyse özel alanların yanlışlıkla yayımlanmasını engelle.
@@ -49,6 +100,22 @@ function satirlar_(sayfa) {
   const n = sayfa.getLastRow() - 1;
   if (!n) return [];
   return sayfa.getRange(2, 1, n, basliklar[sayfa.getName()].length).getDisplayValues();
+}
+
+// Odanın başvuruları. Her satıra tablodaki yerini ve başvuru kodunu ekler.
+function basvurular_(sayfa, odaKodu) {
+  const satirlar = satirlar_(sayfa);
+  if (!satirlar.length) return [];
+  const kodlar = sayfa.getRange(2, ekSutun_(sayfa), satirlar.length, 1).getDisplayValues();
+  return satirlar.map((satir, i) => Object.assign(satir, {no: i + 2, kod: kodlar[i][0]}))
+    .filter(satir => satir[1] === odaKodu);
+}
+
+function basvuruEkle_(sayfa, satir, kod) {
+  const sutun = ekSutun_(sayfa);
+  while (satir.length < sutun - 1) satir.push('');
+  satir[sutun - 1] = kod;
+  sayfa.appendRow(satir);
 }
 
 // Kartlar için yalnızca oda kodu sütununu oku.
@@ -75,11 +142,25 @@ function odalar_(kitap) {
     const id = kod.trim();
     if (kodlar.has(id)) throw Error('Oda kodları benzersiz olmalı.');
     kodlar.add(id);
-    if (acik[i][0] === true && baslik.trim()) {
-      odalar.push({id, title: baslik.trim(), schedule: takvim});
-    }
+    odalar.push({
+      id, no: i + 2, title: baslik.trim(), schedule: takvim,
+      open: acik[i][0] === true && Boolean(baslik.trim())
+    });
   });
   return odalar;
+}
+
+// Bağlantı hücresinde adres yerine sayfa adı görünüyorsa hücrenin bağlantısını kullan.
+function baglanti_(kitap, oda) {
+  const sayfa = kitap.getSheetByName('Odalar');
+  const hucre = sayfa.getRange(oda.no, ekSutun_(sayfa));
+  const metin = hucre.getDisplayValue().trim();
+  if (!metin) return '';
+  if (/^https?:\/\/\S+$/i.test(metin)) return metin;
+  const zengin = hucre.getRichTextValue();
+  const adres = zengin && zengin.getLinkUrl();
+  if (adres && /^https?:\/\//i.test(adres)) return adres;
+  return /^[^\s/]+\.[^\s]+$/.test(metin) ? 'https://' + metin : '';
 }
 
 function metin_(deger, sinir) {
@@ -89,34 +170,58 @@ function metin_(deger, sinir) {
   return s;
 }
 
-function islem_(istek) {
-  const tablo = PropertiesService.getScriptProperties().getProperty('TABLO');
-  const kitap = SpreadsheetApp.openById(tablo);
-  const odalar = odalar_(kitap);
-  if (istek.action === 'room_list') {
-    const katilim = basvuruSayilari_(sayfa_(kitap, 'Katılımcılar'));
-    const egitim = basvuruSayilari_(sayfa_(kitap, 'Eğitmenler'));
-    // Kapalı katalog odaları için de yalnızca toplamları göster.
-    if (Array.isArray(istek.catalogIds)) {
-      const acik = new Set(odalar.map(o => o.id));
-      for (const id of new Set(istek.catalogIds)) {
-        if (typeof id === 'string' && !acik.has(id)) odalar.push({id, open: false});
-      }
-    }
-    return {data: odalar.map(oda => ({
-      ...oda,
-      teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
-      memberCount: katilim.get(oda.id) || 0,
-      teacherCount: egitim.get(oda.id) || 0
-    }))};
-  }
-  const oda = odalar.find(o => o.id === istek.rid);
-  if (!oda) return {error: 'Bu oda başvurulara kapalı.'};
+// Eğitmen varsa seçim zorunludur. Boş tercih yalnızca henüz eğitmen yokken geçerlidir.
+function tercih_(secilen, egitmenler) {
+  if (secilen === '' && !egitmenler.length) return ['Tercih yok', ''];
+  const secim = egitmenler.find(r => r[0] && r[0] === secilen);
+  return secim ? [secim[2], secim[0]] : null;
+}
 
+function islem_(istek) {
+  const ayarlar = PropertiesService.getScriptProperties();
+  const kitap = SpreadsheetApp.openById(ayarlar.getProperty('TABLO'));
+  if (ayarlar.getProperty('TABLO_SURUMU') !== TABLO_SURUMU) tabloyuGuncelle_(kitap);
+  const odalar = odalar_(kitap);
+  if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds);
+
+  const oda = odalar.find(o => o.id === istek.rid);
+  const kapali = {error: 'Bu oda başvurulara kapalı.'};
+  if (!oda) return kapali;
   const egitmenSayfasi = sayfa_(kitap, 'Eğitmenler');
   const katilimciSayfasi = sayfa_(kitap, 'Katılımcılar');
-  const egitmenler = satirlar_(egitmenSayfasi).filter(r => r[1] === oda.id);
-  const katilimcilar = satirlar_(katilimciSayfasi).filter(r => r[1] === oda.id);
+  const egitmenler = basvurular_(egitmenSayfasi, oda.id);
+  const katilimcilar = basvurular_(katilimciSayfasi, oda.id);
+
+  if (istek.action === 'my_application' || istek.action === 'update_application') {
+    const kod = kod_(istek.code);
+    const kayit = kod && egitmenler.concat(katilimcilar).find(r => r.kod === kod);
+    if (!kayit) return {code: 'NOT_FOUND', error: 'Bu odada bu kodla bir başvuru bulunamadı.'};
+    const egitmenMi = egitmenler.includes(kayit);
+    if (istek.action === 'update_application') {
+      if (!oda.open) return {code: 'CLOSED', error: 'Başvurular kapandığı için değişiklik yapılamaz.'};
+      if (egitmenMi) return {error: 'Eğitmen başvurusunu değiştirmek için organizatöre yazın.'};
+      const kisi = kisi_(istek, katilimcilar.filter(r => r !== kayit));
+      if (kisi.error) return kisi;
+      const tercih = tercih_(istek.choice, egitmenler);
+      if (!tercih) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
+      const yeni = [kisi.ad, kisi.posta].concat(tercih);
+      katilimciSayfasi.getRange(kayit.no, 3, 1, 4).setValues([yeni]);
+      SpreadsheetApp.flush();
+      yeni.forEach((deger, i) => kayit[i + 2] = deger);
+    }
+    // Bağlantı yalnızca kodu doğru olanlara ve başvurular kapandıktan sonra verilir.
+    return {data: {
+      code: kod, role: egitmenMi ? 'teacher' : 'member',
+      name: kayit[2], mail: kayit[3],
+      choice: egitmenMi ? null : kayit[5],
+      teacherName: egitmenMi || !kayit[5] ? '' : kayit[4],
+      open: oda.open, schedule: oda.schedule,
+      memberCount: katilimcilar.length, teacherCount: egitmenler.length,
+      link: oda.open ? '' : baglanti_(kitap, oda)
+    }};
+  }
+
+  if (!oda.open) return kapali;
   if (istek.action === 'room_detail') {
     // Yalnızca herkese açık alanları döndür.
     const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7]}));
@@ -125,16 +230,15 @@ function islem_(istek) {
   }
   if (istek.action !== 'apply_room') return {error: 'Geçersiz işlem.'};
 
-  const ad = metin_(istek.person, 90);
-  const posta = metin_(istek.mail, 254).toLowerCase();
-  if (ad.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posta)) {
-    return {error: 'Adınızı ve e-posta adresinizi kontrol edin.'};
-  }
   const egitmenMi = istek.choice === null;
+  const tur = egitmenMi ? 'E' : 'K';
+  let kod = kod_(istek.code);
+  if (kod[0] !== tur) kod = yeniKod_(tur);
   const liste = egitmenMi ? egitmenler : katilimcilar;
-  if (liste.some(r => r[3].toLowerCase() === posta)) {
-    return {error: 'Bu oda ve başvuru türü için zaten bir kaydınız var.'};
-  }
+  // Yanıtı yolda kaybolan başvuru yeniden gönderilirse ikinci kayıt açma.
+  if (liste.some(r => r.kod === kod)) return {data: {code: kod}};
+  const kisi = kisi_(istek, liste);
+  if (kisi.error) return kisi;
   if (egitmenMi) {
     const ders = metin_(istek.course_name, 120);
     const resim = istek.picture;
@@ -143,23 +247,52 @@ function islem_(istek) {
       return {error: 'Eğitim başlığını ve profil fotoğrafını kontrol edin.'};
     }
     const sayim = '=COUNTIF(\'Katılımcılar\'!F:F;INDIRECT("A"&ROW()))';
-    egitmenSayfasi.appendRow([Utilities.getUuid(), oda.id, ad, posta, ders, sayim, new Date(), resim]);
+    basvuruEkle_(egitmenSayfasi, [Utilities.getUuid(), oda.id, kisi.ad, kisi.posta, ders, sayim, new Date(), resim], kod);
   } else {
     // doPost bu sayımı ve kaydı aynı kilit altında tutar.
     if (katilimcilar.length >= KONTENJAN) {
       return {code: 'ROOM_FULL', error: 'Bu odanın katılımcı kontenjanı doldu.'};
     }
-    // Boş tercih yalnızca odada henüz eğitmen yokken geçerlidir.
-    if (istek.choice === '' && !egitmenler.length) {
-      katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, 'Tercih yok', '']);
-    } else {
-      const secim = egitmenler.find(r => r[0] && r[0] === istek.choice);
-      if (!secim) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
-      katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, secim[2], secim[0]]);
-    }
+    const tercih = tercih_(istek.choice, egitmenler);
+    if (!tercih) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
+    basvuruEkle_(katilimciSayfasi, [new Date(), oda.id, kisi.ad, kisi.posta].concat(tercih), kod);
   }
   SpreadsheetApp.flush();
-  return {data: true};
+  return {data: {code: kod}};
+}
+
+function odaListesi_(kitap, odalar, katalog) {
+  const katilim = basvuruSayilari_(sayfa_(kitap, 'Katılımcılar'));
+  const egitim = basvuruSayilari_(sayfa_(kitap, 'Eğitmenler'));
+  // Başvuru almış odalar kapandıktan sonra da adı ve tarihiyle listelenir.
+  const liste = odalar.filter(o => o.open || katilim.has(o.id) || egitim.has(o.id))
+    .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open}));
+  // Kapalı katalog odaları için yalnızca toplamları göster.
+  if (Array.isArray(katalog)) {
+    const listelenen = new Set(liste.map(o => o.id));
+    for (const id of new Set(katalog)) {
+      if (typeof id === 'string' && !listelenen.has(id)) liste.push({id, open: false});
+    }
+  }
+  return {data: liste.map(oda => ({
+    ...oda,
+    teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
+    hasCodes: true, // Site, başvuru kodu ve düzenleme ekranlarını buna göre açar.
+    memberCount: katilim.get(oda.id) || 0,
+    teacherCount: egitim.get(oda.id) || 0
+  }))};
+}
+
+function kisi_(istek, digerleri) {
+  const ad = metin_(istek.person, 90);
+  const posta = metin_(istek.mail, 254).toLowerCase();
+  if (ad.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posta)) {
+    return {error: 'Adınızı ve e-posta adresinizi kontrol edin.'};
+  }
+  if (digerleri.some(r => r[3].toLowerCase() === posta)) {
+    return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle bu odada zaten bir başvuru var.'};
+  }
+  return {ad, posta};
 }
 
 function yanit_(sonuc) {
@@ -172,7 +305,8 @@ function doPost(e) {
   try {
     if (e.postData.contents.length > 35000) return yanit_({error: 'Başvuru çok büyük.'});
     const istek = JSON.parse(e.postData.contents);
-    if (istek.action === 'apply_room') {
+    const surum = PropertiesService.getScriptProperties().getProperty('TABLO_SURUMU');
+    if (['apply_room', 'update_application'].includes(istek.action) || surum !== TABLO_SURUMU) {
       kilit = LockService.getScriptLock();
       if (!kilit.tryLock(10000)) return yanit_({error: 'Sistem meşgul. Lütfen tekrar deneyin.'});
     }

@@ -6,11 +6,11 @@
   <meta name="description" content="Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Ortak Eğitim Çalışma Alanı • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script defer src="config.js"></script>
   <script defer src="rooms.js"></script>
   <script defer src="covers.js"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <header>
@@ -79,7 +79,7 @@
             <div class="stepArt" aria-hidden="true"></div>
             <div data-path="member">
               <h3>Tercihler değerlendirilir</h3>
-              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Topluluk, odadaki gizli tercihleri değerlendirerek eğitmeni belirler.</p>
+              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Başvurular açıkken tercihinizi değiştirebilirsiniz. Topluluk, gizli tercihleri değerlendirerek eğitmeni belirler.</p>
             </div>
             <div data-path="teacher" hidden>
               <h3>Tercihler değerlendirilir</h3>
@@ -90,8 +90,8 @@
             <div class="stepArt" aria-hidden="true"></div>
             <div>
               <h3>Buluşmayı planlayın</h3>
-              <p data-path="member">Seçilen eğitmenle katılımcılar birlikte uygun bir tarih belirler. Kesinleşen tarihi odanızdan veya Eğitim Takvimi’nden takip edin.</p>
-              <p data-path="teacher" hidden>Seçilirseniz eğitim tarihini katılımcılarla birlikte belirleyin. Topluluk, kesinleşen tarihi odada ve Eğitim Takvimi’nde duyurur.</p>
+              <p data-path="member">Seçilen eğitmenle katılımcılar uygun bir tarih belirler. Kontenjan dolup başvurular kapandıktan sonra eğitim bağlantısını başvurduğunuz odada görürsünüz.</p>
+              <p data-path="teacher" hidden>Seçilirseniz eğitim tarihini katılımcılarla birlikte belirleyin. Başvurular kapandıktan sonra eğitim bağlantısını başvurduğunuz odada görürsünüz.</p>
             </div>
           </li>
         </ol>
@@ -114,7 +114,15 @@
           </details>
           <details>
             <summary>Başvurudan sonra neyi takip etmeliyim?</summary>
-            <p>Başvurduğunuz odada adınızı ilgili listede görebilirsiniz. “Eğitim tarihi henüz belirlenmedi” yazıyorsa planlama sürüyor. Tarih kesinleştiğinde sayfayı yenileyip Eğitim Takvimi’nden odanızı açın.</p>
+            <p>Başvurduğunuz odayı açın. “Başvurunuz” ekranında eğitim tarihini ve bağlantının durumunu görürsünüz. Başvurular kapandıktan sonra eğitim bağlantısı bu ekranda görünür.</p>
+          </details>
+          <details>
+            <summary>Başvurumu veya eğitmenimi değiştirebilir miyim?</summary>
+            <p>Evet. Başvurular açıkken odanızı açıp “Başvurumu düzenle” düğmesine basın. Adınızı, e-postanızı ve eğitmen tercihinizi değiştirebilirsiniz. Başvurular kapandıktan sonra değişiklik yapılamaz.</p>
+          </details>
+          <details>
+            <summary>Eğitim bağlantısını kimler görebilir?</summary>
+            <p>Yalnızca o eğitime başvuranlar, başvurular kapandıktan sonra görebilir. Başka bir cihazdan girerken başvuru kodunuzu yazmanız gerekir. Kodunuzu kaybettiyseniz organizatöre yazın.</p>
           </details>
         </div>
       </div>
@@ -171,9 +179,21 @@
           <button id="retry" class="secondary" hidden>Yeniden dene</button>
           <button id="done" class="primary" hidden>Odalara dön</button>
         </div>
-        <form hidden>
+        <section id="rules" aria-labelledby="rulesTitle" hidden>
+          <small>Başvurmadan önce</small>
+          <h3 id="rulesTitle" tabindex="-1">Başvuru nasıl işliyor?</h3>
+          <ul>
+            <li><i aria-hidden="true">&#xEB04;</i><div><strong>Başvurunuzu değiştirebilirsiniz</strong><p>Katılımcılar, başvurular açıkken adını, e-postasını ve eğitmen tercihini düzenleyebilir.</p></div></li>
+            <li><i aria-hidden="true">&#xEAC7;</i><div><strong>Size özel bir kod verilir</strong><p>Başka bir cihazdan girmek için başvuru kodunuzu saklayın. Kodu kimseyle paylaşmayın.</p></div></li>
+            <li><i aria-hidden="true">&#xEA70;</i><div><strong>Eğitim bağlantısını bu odada beklersiniz</strong><p>Kontenjan dolunca organizatör başvuruları kapatır. Bağlantı eklendiğinde burada görünür.</p></div></li>
+            <li><i aria-hidden="true">&#xEAE2;</i><div><strong>Bağlantıyı yalnızca başvuranlar görür</strong><p>Başvurular kapandıktan sonra kimse başvuramaz. Başvurmayanlar bağlantıyı göremez.</p></div></li>
+          </ul>
+          <button id="start" class="primary">Okudum, başvuruya geç <i aria-hidden="true">&#xEA1F;</i></button>
+          <button id="haveCode" class="textButton">Daha önce başvurdum, kodum var</button>
+        </section>
+        <form id="application" hidden>
           <small>Ücretsiz eğitim</small>
-          <h3>Odaya başvur</h3>
+          <h3 id="formTitle" tabindex="-1">Odaya başvur</h3>
           <fieldset id="roleOptions">
             <legend>Başvuru türü</legend>
             <div class="roleOptions">
@@ -203,10 +223,44 @@
               <div id="options"></div>
             </fieldset>
             <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız, soyadınız ve varsa eğitmen fotoğrafınız herkese açıktır. E-postanızı ve tercihinizi yalnızca organizatör görür.</span></p>
-            <button id="submit" class="primary">Başvuruyu gönder <i aria-hidden="true">&#xEA1F;</i></button>
+            <button id="submit" class="primary"><span id="submitLabel">Başvuruyu gönder</span> <i aria-hidden="true">&#xEA1F;</i></button>
           </div>
           <p id="result" role="status"></p>
+          <button id="cancelEdit" type="button" class="textButton" hidden>Vazgeç</button>
         </form>
+        <form id="codeForm" hidden>
+          <small>Başvuru kodu</small>
+          <h3 id="codeTitle" tabindex="-1">Başvurunuzu açın</h3>
+          <p id="codeHint"></p>
+          <label>Başvuru kodunuz
+            <span class="field"><i aria-hidden="true">&#xEAC7;</i><input id="code" placeholder="K-ABCDE-FGHJK" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></span>
+          </label>
+          <button id="openCode" class="primary">Başvurumu aç <i aria-hidden="true">&#xEA1F;</i></button>
+          <p id="codeResult" role="status"></p>
+          <p class="hint">Kodunuzu kaybettiyseniz organizatöre yazın.</p>
+          <button id="codeBack" type="button" class="textButton">Geri dön</button>
+        </form>
+        <section id="mine" aria-labelledby="mineTitle" hidden>
+          <small id="mineRole"></small>
+          <h3 id="mineTitle" tabindex="-1">Başvurunuz</h3>
+          <div id="linkBox" role="status">
+            <i aria-hidden="true"></i>
+            <div><strong id="linkState"></strong><p id="linkHint"></p></div>
+          </div>
+          <a id="join" class="primary" target="_blank" rel="noopener noreferrer" hidden>Eğitime katıl <i aria-hidden="true">&#xEADE;</i></a>
+          <dl>
+            <div><dt>Ad soyad</dt><dd id="mineName"></dd></div>
+            <div><dt>E-posta</dt><dd id="mineMail"></dd></div>
+            <div id="mineChoice"><dt>Eğitmen tercihi</dt><dd></dd></div>
+            <div><dt>Başvuru kodu</dt><dd><code id="mineCode"></code><button id="copyCode" class="textButton">Kopyala</button></dd></div>
+          </dl>
+          <p class="hint">Başvurunuz bu tarayıcıda hatırlanır. Başka bir cihazdan bu kodla girersiniz.</p>
+          <button id="edit" class="primary"><i aria-hidden="true">&#xEB04;</i> Başvurumu düzenle</button>
+          <div class="mineActions">
+            <button id="check" class="textButton">Bağlantıyı kontrol et</button>
+            <button id="forget" class="textButton">Bu cihazdan kaldır</button>
+          </div>
+        </section>
       </div>
     </div>
   </dialog>

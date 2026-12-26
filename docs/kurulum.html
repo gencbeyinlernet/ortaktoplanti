@@ -19,7 +19,7 @@ textarea { width:100%; height:160px; font:13px monospace }
   <p role="status">Kod yükleniyor…</p>
   <section id="guncelle">
     <h3>Mevcut başvuru sistemini güncelleyin</h3>
-    <p>Bu güncelleme, eğitmeni olmayan odalara katılımcı başvurusunu açar ve oda sayılarını tek seferde getirir. Son yere aynı anda iki kişi başvurduğunda yalnızca biri kaydolabilir.</p>
+    <p>Bu güncelleme başvuru kodlarını, başvuru düzenlemeyi ve yalnızca başvuranların görebildiği eğitim bağlantısını ekler. Eğitmeni olmayan odalara katılımcı başvurusunu açar. Son yere aynı anda iki kişi başvurduğunda yalnızca biri kaydolabilir.</p>
     <ol>
       <li>Yukarıdaki <b>Kodu kopyala</b> düğmesine basın.</li>
       <li>Başvuruların kayıtlı olduğu tablodan <b>Uzantılar → Apps Komut Dosyası</b> ile mevcut projeyi açın.</li>
@@ -27,7 +27,17 @@ textarea { width:100%; height:160px; font:13px monospace }
       <li><b>Dağıt → Dağıtımları yönet</b> menüsünden sitede kullandığınız web uygulamasını seçin. Kalem simgesine basın. <b>Sürüm → Yeni sürüm → Dağıt</b> yolunu izleyin.</li>
       <li><a href="./#odalar"><u>Eğitim odalarını açın</u></a> ve sayfayı yenileyin. Kartlardaki sayıları tablonuzla karşılaştırın.</li>
     </ol>
-    <p>Mevcut kayıtlarınız ve web uygulaması adresiniz korunur. <b>kurulum</b> işlevini tekrar çalıştırmanız gerekmez.</p>
+    <p>Mevcut kayıtlarınız ve web uygulaması adresiniz korunur. <b>kurulum</b> işlevini tekrar çalıştırmanız gerekmez. Site ilk açıldığında tabloya <b>Eğitim bağlantısı</b> ve <b>Başvuru kodu</b> sütunları eklenir, önceki başvurulara da kod verilir.</p>
+  </section>
+  <section>
+    <h3>Odayı kapatın ve eğitim bağlantısını paylaşın</h3>
+    <p>Odaları yalnızca bu tabloyu düzenleyebilen kişi açıp kapatabilir. Tabloyu kimseyle paylaşmayın.</p>
+    <ol>
+      <li><b>Odalar</b> sekmesinde odanın <b>Açık</b> kutusundaki işareti kaldırın. Yeni başvuru ve düzenleme durur.</li>
+      <li>Aynı satırda <b>Eğitim bağlantısı</b> sütununa toplantı adresini yapıştırın. Adres <b>https://</b> ile başlamalı.</li>
+      <li>Başvuranlar bağlantıyı başvurdukları odada görür. Kutuyu yeniden işaretlerseniz başvurular açılır ve bağlantı gizlenir.</li>
+    </ol>
+    <p>Kodunu kaybeden kişinin kodunu <b>Katılımcılar</b> veya <b>Eğitmenler</b> sekmesindeki <b>Başvuru kodu</b> sütununda bulabilirsiniz. Kodu yalnızca kayıtlı e-posta adresine gönderin.</p>
   </section>
   <details><summary>İlk kez kurulum yapıyorum</summary>
   <ol>
@@ -44,7 +54,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=5", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=6", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

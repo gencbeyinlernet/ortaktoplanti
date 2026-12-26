@@ -370,7 +370,7 @@ input, select, textarea {
 }
 @font-face {
   font-family: Tabler;
-  src: url(fonts/tabler.woff);
+  src: url(fonts/tabler.woff?v=2);
   font-display: block;
 }
 i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
@@ -582,7 +582,44 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 .upload span span { display: block; font-size: .76rem; font-weight: 550; color: var(--muted) }
 #room .privacy { display: flex; gap: 8px; margin: 18px 0 0; font-size: .78rem; line-height: 1.5 }
 .privacy i { font-size: 1rem; margin-top: 2px; color: #176964 }
-#submit { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
+#submit, #start, #openCode, #join, #edit { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
+#submit span { font: inherit }
+.registration h3:focus { outline: none }
+.textButton { color: #126762; font-size: .87rem; font-weight: 700; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px }
+.textButton:hover { color: #08403d }
+#rules .textButton, #codeForm .textButton, #application .textButton { display: block; margin: 8px auto 0 }
+#rules ul { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 17px }
+#rules li, #linkBox { display: flex; gap: 14px; align-items: flex-start }
+#rules li > i, #linkBox > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-size: 1.25rem;
+  color: #09645d;
+  background: #dcefeb;
+  border-radius: 12px;
+}
+#rules strong, #linkBox strong { font-size: .95rem; line-height: 1.4; display: block }
+#rules p, #linkBox p, .hint, #codeHint { font-size: .85rem; line-height: 1.5; color: var(--muted) }
+#room #rules p, #room #linkBox p { margin: 2px 0 0 }
+#linkBox { padding: 16px; background: #fbf4e6; border-radius: 14px }
+#linkBox > i { color: #7d5211; background: #f6e2ba }
+#linkBox.ready { background: #e6f5f1 }
+#linkBox.ready > i { color: #09645d; background: #c9e8e0 }
+#join { margin-top: 12px }
+#mine dl { margin: 18px 0 12px }
+#mine dl > div { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); font-size: .9rem }
+#mine dt { flex: none; color: var(--muted) }
+#mine dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px }
+#mineCode { font: 700 .93rem/1.4 ui-monospace,Menlo,Consolas,monospace; white-space: nowrap }
+#edit { margin-top: 18px }
+.mineActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px }
+#codeForm label { margin-top: 18px }
+#code { text-transform: uppercase }
+#code::placeholder { text-transform: none }
+#codeResult { color: #993e29; font-weight: 650; font-size: .87rem; margin: 10px 0 }
 #result { color: #993e29; font-weight: 650; font-size: .87rem }
 #pending { padding: 18px; background: var(--paper); border-radius: 12px; margin-top: 18px; font-size: .9rem }
 #successMark { width: 64px; height: 64px; font-size: 2rem; margin-bottom: 20px }

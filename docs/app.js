@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const live = Boolean(settings.scriptUrl || (settings.url && settings.key));
 const dialog = $("#room");
-const form = $("form");
+const form = $("#application");
 let rooms = catalog;
 let selectedCategory = "Tümü";
 let currentRoom;
@@ -15,7 +15,8 @@ function node(tag, value = "") {
 }
 
 async function rpc(name, data = {}) {
-  if (name === "apply_room") return requestData(name, data);
+  // Kayıt işlemlerini yarıda kesme. Sonucu belirsiz kalır.
+  if (name === "apply_room" || name === "update_application") return requestData(name, data);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -40,7 +41,7 @@ async function requestData(name, data, signal) {
    } catch {
      throw Error("Başvuru sistemine ulaşılamadı. Lütfen sayfayı yenileyin.");
    }
-   if (result.error) throw Object.assign(Error(result.error), {code: result.code});
+   if (result.error) throw Object.assign(Error(result.error), {code: result.code, refused: true});
    return result.data;
  }
  const response=await fetch(settings.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:settings.key,"Content-Type":"application/json"},signal,body:JSON.stringify(data)});
@@ -65,6 +66,27 @@ function setArt(element, art) {
 }
 
 const capacity = 100;
+
+// Başvuru kodları yalnızca bu tarayıcıda, oda koduna göre saklanır.
+let codes = {};
+try {
+  codes = JSON.parse(localStorage.getItem("basvuru-kodlari")) || {};
+} catch {
+  // Depolama kapalıysa kodlar sayfa açık kaldığı sürece bellekte tutulur.
+}
+function saveCode(id, code) {
+  if (code) codes[id] = code;
+  else delete codes[id];
+  try {
+    localStorage.setItem("basvuru-kodlari", JSON.stringify(codes));
+  } catch {}
+}
+function newCode(role) {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(10)), byte => letters[byte % 32]).join("");
+  return (role === "teacher" ? "E-" : "K-") + random.slice(0, 5) + "-" + random.slice(5);
+}
+
 const cards = new Map();
 const requests = new Map();
 const popular = $("#popular");
@@ -200,8 +222,10 @@ function updateCard(room) {
   if (!card) return;
   renderCapacity(card.querySelector(".cardStats"), room);
   const badge = card.querySelector(".open");
-  badge.hidden = !room.open;
-  badge.textContent = room.memberCount >= capacity || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
+  const applied = room.hasCodes && codes[room.id];
+  badge.hidden = !room.open && !applied;
+  if (applied) badge.textContent = "Başvurunuz var";
+  else badge.textContent = room.memberCount >= capacity || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
 
 function readDetail(room) {
@@ -336,7 +360,7 @@ async function loadRooms() {
     });
     // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
     for (const item of byId.values()) {
-      merged.push({ ...item, category: "Teknoloji", open: true, art: 2 });
+      merged.push({ ...item, category: "Teknoloji", open: item.open !== false, art: 2 });
     }
     lastUpdate = new Date();
     const sameCatalog = rooms.length === merged.length && rooms.every((room, i) =>
@@ -372,8 +396,15 @@ async function refreshRooms() {
   try {
     if (dialog.open) {
       const session = currentRoom;
-      if (!session || session.submitting || form.hidden) return;
+      if (!session || session.submitting) return;
       const room = session.room;
+      if (session.panel === "mine") {
+        if (session.application.link || Date.now() - session.checked < 50000) return;
+        const application = await readApplication(room, session.application.code).catch(() => null);
+        if (application && currentRoom === session && session.panel === "mine") showApplication(session, application);
+        return;
+      }
+      if (session.panel !== "application") return;
       const previous = [room.memberCount, room.teacherCount];
       const detail = await readDetail(room).catch(() => null);
       if (!detail || currentRoom !== session || session.submitting) return;
@@ -434,9 +465,10 @@ window.addEventListener("pageshow", updateGuide);
 
 function updateFields() {
   const teacher = form.elements.role.value === "teacher";
-  const full = currentRoom.room.memberCount >= capacity;
+  const editing = currentRoom.editing;
+  const full = !editing && currentRoom.room.memberCount >= capacity;
   const noTeacher = !currentRoom.room.teacherCount;
-  const blocked = !teacher && (full || needsTeacher(currentRoom.room));
+  const blocked = !teacher && !editing && (full || needsTeacher(currentRoom.room));
   $("#teacherFields").hidden = !teacher;
   $("#photo").disabled = !teacher;
   $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked || noTeacher;
@@ -466,6 +498,109 @@ $("#photo").onchange = () => {
   $("#photoAction").textContent = "Fotoğrafı değiştir";
 };
 
+// Sağ bölümde aynı anda tek ekran görünür.
+function showPanel(session, name, focus) {
+  session.panel = name;
+  for (const id of ["outcome", "rules", "application", "codeForm", "mine"]) $("#" + id).hidden = id !== name;
+  if (!focus) return;
+  $("#" + name + " h3").focus({preventScroll: true});
+  $(".registration").scrollIntoView({block: "nearest"});
+  if ($(".registration").getBoundingClientRect().top < dialog.getBoundingClientRect().top) {
+    $(".registration").scrollIntoView();
+  }
+}
+
+// Kod bu odada bulunamazsa null döner.
+async function readApplication(room, code) {
+  try {
+    return await rpc("my_application", {rid: room.id, code});
+  } catch (error) {
+    if (error.code === "NOT_FOUND") return null;
+    throw error;
+  }
+}
+
+function showForm(session, application) {
+  session.editing = application;
+  form.reset();
+  resetPhoto();
+  for (const control of form.elements) control.disabled = false;
+  form.elements.role.value = application ? "member" : $('input[name="path"]:checked').value;
+  $("#roleOptions").hidden = Boolean(application);
+  $("#formTitle").textContent = application ? "Başvurunuzu düzenleyin" : "Odaya başvur";
+  $("#submitLabel").textContent = application ? "Değişiklikleri kaydet" : "Başvuruyu gönder";
+  $("#cancelEdit").hidden = !application;
+  if (application) {
+    $("#fullname").value = application.name;
+    $("#email").value = application.mail;
+    for (const option of form.querySelectorAll('input[name="choice"]')) {
+      option.checked = option.value === application.choice;
+    }
+  }
+  updateFields();
+}
+
+function showCodeForm(session) {
+  const open = session.room.open;
+  $("#codeForm").reset();
+  $("#codeResult").textContent = "";
+  $("#codeTitle").textContent = open ? "Başvurunuzu açın" : "Başvurular kapandı";
+  $("#codeHint").textContent = open
+    ? "Başvurunuzu görmek veya düzenlemek için size verilen kodu girin."
+    : "Bu odaya yeni başvuru alınmıyor. Başvurduysanız eğitim bağlantısını görmek için kodunuzu girin.";
+  $("#codeBack").hidden = !open;
+}
+
+function showApplication(session, application, title) {
+  const room = session.room;
+  session.application = application;
+  session.checked = Date.now();
+  room.memberCount = application.memberCount;
+  room.teacherCount = application.teacherCount;
+  room.open = application.open;
+  room.schedule = application.schedule;
+  updateCard(room);
+  renderCapacity($("#roomCapacity"), room);
+  $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
+
+  const member = application.role === "member";
+  const full = room.memberCount >= capacity;
+  $("#mineRole").textContent = member ? "Katılımcı başvurusu" : "Eğitmen başvurusu";
+  if (title || session.panel !== "mine") $("#mineTitle").textContent = title || "Başvurunuz";
+  $("#mineName").textContent = application.name;
+  $("#mineMail").textContent = application.mail;
+  $("#mineChoice").hidden = !member;
+  $("#mineChoice dd").textContent = application.teacherName || "Henüz seçilmedi";
+  $("#mineCode").textContent = application.code;
+
+  const link = /^https?:\/\//i.test(application.link) ? application.link : "";
+  $("#join").hidden = !link;
+  if (link) $("#join").href = link;
+  else $("#join").removeAttribute("href");
+  $("#linkBox").classList.toggle("ready", Boolean(link));
+  $("#linkBox i").textContent = link ? "\uEADE" : "\uEA70";
+  let state = "Başvurular devam ediyor";
+  let hint = "Kontenjan dolup başvurular kapandıktan sonra eğitim bağlantısı burada görünecek.";
+  if (link) {
+    state = "Eğitim bağlantınız hazır";
+    hint = "Bu bağlantıyı yalnızca bu eğitime başvuranlar görebilir. Lütfen paylaşmayın.";
+  } else if (!room.open) {
+    state = "Eğitim bağlantısı bekleniyor";
+    hint = "Başvurular kapandı. Bağlantı eklendiğinde burada görünecek.";
+  } else if (full) {
+    state = "Kontenjan doldu, eğitim bağlantısı bekleniyor";
+    hint = "Başvurular kapatılıp bağlantı eklendiğinde burada görünecek.";
+  } else if (member && !application.choice && room.teacherCount) {
+    state = "Odaya eğitmen katıldı";
+    hint = "Başvurunuzu düzenleyerek eğitmeninizi seçebilirsiniz.";
+  }
+  // Aynı metni yeniden yazıp ekran okuyucuda tekrar okutma.
+  if ($("#linkState").textContent !== state) $("#linkState").textContent = state;
+  if ($("#linkHint").textContent !== hint) $("#linkHint").textContent = hint;
+  $("#edit").hidden = !member || !room.open;
+  $("#check").hidden = Boolean(link);
+}
+
 async function openRoom(room, submittedRole) {
   const session = {room};
   currentRoom = session;
@@ -479,7 +614,7 @@ async function openRoom(room, submittedRole) {
   $("#members").replaceChildren();
   $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
   renderCapacity($("#roomCapacity"), room);
-  $("#outcome").hidden = false;
+  showPanel(session, "outcome");
   $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = !submittedRole;
   $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
   if (submittedRole === "teacher") {
@@ -488,18 +623,15 @@ async function openRoom(room, submittedRole) {
     $("#nextStep").textContent = (room.teacherCount ? "Tercihiniz kaydedildi. Eğitim" : "Katılımcı kaydınız yapıldı. Eğitmeni ve eğitim") +
       " tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
   }
+  if (submittedRole && room.hasCodes) $("#nextStep").textContent += " Başvuru kodunuz: " + codes[room.id];
   $("#retry").hidden = true;
-  form.hidden = true;
-  form.reset();
-  resetPhoto();
-  form.elements.role.value = $('input[name="path"]:checked').value;
-  for (const control of form.elements) control.disabled = false;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   await loading;
   if (currentRoom !== session) return;
   const active = rooms.find(item => item.id === room.id);
-  if (loadError || !active?.open) {
+  const applications = active?.memberCount + active?.teacherCount;
+  if (loadError || !active || (!active.open && !(active.hasCodes && applications))) {
     $("#state").textContent = loadError || "Bu oda için başvurular henüz açık değil.";
     $("#retry").hidden = !loadError;
     if (active) renderCapacity($("#roomCapacity"), active);
@@ -509,20 +641,101 @@ async function openRoom(room, submittedRole) {
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
   renderCapacity($("#roomCapacity"), active);
+  const code = active.hasCodes && codes[active.id];
   try {
-    const detail = await readDetail(active);
+    const [detail, application] = await Promise.all([
+      active.open ? readDetail(active) : null,
+      code ? readApplication(active, code) : null
+    ]);
+    if (code && !application && codes[active.id] === code) {
+      saveCode(active.id);
+      updateCard(active);
+    }
     if (currentRoom !== session) return;
     renderCapacity($("#roomCapacity"), active);
-    showMembers(detail, active.title);
-    $("#outcome").hidden = !submittedRole;
-    form.hidden = Boolean(submittedRole);
-    updateFields();
+    if (detail) showMembers(detail, active.title);
+    if (application) {
+      showApplication(session, application, submittedRole && "Başvurunuz alındı");
+      showPanel(session, "mine", submittedRole);
+    } else if (!active.open) {
+      showCodeForm(session);
+      showPanel(session, "codeForm");
+    } else if (!submittedRole) {
+      showForm(session);
+      showPanel(session, active.hasCodes ? "rules" : "application");
+    }
   } catch (error) {
     if (currentRoom !== session || submittedRole) return;
     $("#state").textContent = error.message;
     $("#retry").hidden = false;
   }
 }
+
+$("#start").onclick = () => showPanel(currentRoom, "application", true);
+$("#haveCode").onclick = () => {
+  showCodeForm(currentRoom);
+  showPanel(currentRoom, "codeForm", true);
+};
+$("#codeBack").onclick = () => showPanel(currentRoom, "rules", true);
+$("#cancelEdit").onclick = () => showPanel(currentRoom, "mine", true);
+$("#edit").onclick = () => {
+  showForm(currentRoom, currentRoom.application);
+  showPanel(currentRoom, "application", true);
+};
+
+$("#codeForm").onsubmit = async event => {
+  event.preventDefault();
+  const session = currentRoom;
+  const button = $("#openCode");
+  if (!session || button.disabled) return;
+  button.disabled = true;
+  $("#codeResult").textContent = "Başvurunuz aranıyor…";
+  try {
+    const application = await readApplication(session.room, $("#code").value);
+    if (application) saveCode(session.room.id, application.code);
+    if (currentRoom !== session || session.panel !== "codeForm") return;
+    if (application) {
+      showApplication(session, application);
+      showPanel(session, "mine", true);
+    } else {
+      $("#codeResult").textContent = "Bu odada bu kodla bir başvuru bulunamadı. Kodu ve odayı kontrol edin.";
+    }
+  } catch (error) {
+    if (currentRoom === session) $("#codeResult").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
+$("#check").onclick = async () => {
+  const session = currentRoom;
+  const button = $("#check");
+  button.disabled = true;
+  button.textContent = "Kontrol ediliyor…";
+  const application = await readApplication(session.room, session.application.code).catch(() => null);
+  button.disabled = false;
+  button.textContent = application ? "Bağlantıyı kontrol et" : "Ulaşılamadı, yeniden dene";
+  if (application && currentRoom === session && session.panel === "mine") showApplication(session, application);
+};
+
+$("#copyCode").onclick = async () => {
+  const button = $("#copyCode");
+  try {
+    await navigator.clipboard.writeText($("#mineCode").textContent);
+    button.textContent = "Kopyalandı";
+    setTimeout(() => button.textContent = "Kopyala", 2000);
+  } catch {
+    getSelection().selectAllChildren($("#mineCode"));
+  }
+};
+
+$("#forget").onclick = () => {
+  const {room, application} = currentRoom;
+  if (!confirm("Başvurunuz silinmez. Yeniden açmak için " + application.code + " kodu gerekir. Bu cihazdan kaldırılsın mı?")) return;
+  saveCode(room.id);
+  updateCard(room);
+  openRoom(room);
+};
 
 $("#retry").onclick = () => {
   loading = loadRooms();
@@ -594,7 +807,7 @@ form.onsubmit = async event => {
   event.preventDefault();
   if (form.hidden || $("#submit").disabled || !currentRoom) return;
   const session = currentRoom;
-  const room = session.room;
+  const {room, editing} = session;
   const role = form.elements.role.value;
   const teacher = role === "teacher";
   const file = teacher ? $("#photo").files[0] : null;
@@ -609,12 +822,33 @@ form.onsubmit = async event => {
   session.submitting = true;
   const controls = [...form.elements].filter(control => !control.disabled);
   controls.forEach(control => control.disabled = true);
-  $("#result").textContent = "Başvurunuz gönderiliyor…";
+  $("#result").textContent = editing ? "Değişiklikler kaydediliyor…" : "Başvurunuz gönderiliyor…";
   try {
+    if (editing) {
+      const {rid, person, mail, choice} = application;
+      const updated = await rpc("update_application", {rid, person, mail, choice, code: editing.code});
+      if (currentRoom !== session) return;
+      session.submitting = false;
+      showApplication(session, updated, "Değişiklikler kaydedildi");
+      showPanel(session, "mine", true);
+      readDetail(room).then(detail => {
+        if (currentRoom === session && session.panel === "mine") showMembers(detail, room.title);
+      }, () => {});
+      return;
+    }
     if (file) application.picture = await profilePhoto(file);
     if (!teacher && legacyCounts) {
       await readDetail(room);
       if (room.memberCount >= capacity) throw Error("Kontenjan doldu.");
+    }
+    if (room.hasCodes) {
+      // Kodu göndermeden önce sakla. Yanıt yolda kaybolursa başvuru bu kodla bulunur.
+      if (session.codeRole !== role) {
+        session.code = newCode(role);
+        session.codeRole = role;
+      }
+      application.code = session.code;
+      saveCode(room.id, session.code);
     }
     await rpc("apply_room", application);
     if (teacher) room.teacherCount++;
@@ -623,10 +857,11 @@ form.onsubmit = async event => {
     renderRanking();
     if (currentRoom === session && dialog.open) await openRoom(room, role);
   } catch (error) {
+    if (error.refused && !editing && codes[room.id] === session.code) saveCode(room.id);
     if (currentRoom !== session) return;
     session.submitting = false;
     controls.forEach(control => control.disabled = false);
-    if (!teacher && (error.code === "ROOM_FULL" || room.memberCount >= capacity)) {
+    if (!teacher && !editing && (error.code === "ROOM_FULL" || room.memberCount >= capacity)) {
       room.memberCount = Math.max(room.memberCount, capacity);
       updateCard(room);
       renderCapacity($("#roomCapacity"), room);
