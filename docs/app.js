@@ -566,6 +566,11 @@ function showMembers(detail, roomTitle, chosen) {
     photo.alt = "";
     photo.src = teacher.photo;
     const caption = node("span", teacher.name);
+    if (teacher.top) {
+      const badge = node("b", "En çok seçilen");
+      badge.className = "topBadge";
+      caption.append(badge);
+    }
     if (teacher.course && teacher.course !== roomTitle) caption.append(node("em", teacher.course));
     // Eski betik eğitim içeriğini göndermez.
     if (teacher.content !== undefined) {
@@ -586,6 +591,9 @@ function showMembers(detail, roomTitle, chosen) {
     options.append(option);
   }
   if (!detail.teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
+  const top = detail.teachers.filter(teacher => teacher.top).map(teacher => teacher.name);
+  $("#topTeacher").hidden = !top.length;
+  $("#topTeacher span").textContent = "En çok seçilen eğitmen" + (top.length > 1 ? "ler: " : ": ") + top.join(", ");
   // Adlar başvuru sırasındadır. İlk 100 kişi asil listededir.
   const main = detail.names.slice(0, capacity);
   const waiting = detail.names.slice(capacity);
@@ -894,7 +902,7 @@ $("#cancelYes").onclick = async () => {
 
 function showDeleted(session, room) {
   renderCapacity($("#roomCapacity"), session.room);
-  $("#roster").hidden = true;
+  $("#roster").hidden = $("#topTeacher").hidden = true;
   $("#successMark").hidden = $("#linkSoon").hidden = $("#retry").hidden = true;
   $("#state").textContent = "Başvurunuz silindi.";
   $("#nextStep").textContent = room.open
@@ -1005,7 +1013,7 @@ async function openRoom(room, submittedRole) {
   $("#category").textContent = room.category;
   $("#title").textContent = room.title;
   $("#description").textContent = room.description || "";
-  $("#roster").hidden = true;
+  $("#roster").hidden = $("#topTeacher").hidden = true;
   $("#roster").open = false;
   $("#members").replaceChildren();
   $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";

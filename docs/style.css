@@ -389,7 +389,7 @@ input, select, textarea {
 }
 @font-face {
   font-family: Tabler;
-  src: url(fonts/tabler.woff?v=2);
+  src: url(fonts/tabler.woff?v=3);
   font-display: block;
 }
 i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
@@ -537,6 +537,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 .teacher img, #preview { flex: none; width: 38px; height: 38px; border-radius: 50%; object-fit: cover }
 .teacher:has(.topics) { align-items: flex-start }
 .topics { display: block; margin-top: 3px; font-size: .84rem; font-weight: 500; line-height: 1.5; white-space: pre-line }
+.topBadge { display: inline-block; margin-left: 7px; padding: 2px 8px; border-radius: 99px; background: #f3c77d; color: #0b1c30; font-size: .74rem; font-weight: 750; white-space: nowrap }
 .teacher em { display: block; font-size: .8rem; font-weight: 500; font-style: normal }
 .registration { min-width: 0; padding: 35px 40px 32px; align-self: center }
 .registration small { color: #146a67 }

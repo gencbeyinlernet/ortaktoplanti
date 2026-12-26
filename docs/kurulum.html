@@ -19,7 +19,7 @@ textarea { width:100%; height:160px; font:13px monospace }
   <p role="status">Kod yükleniyor…</p>
   <section id="guncelle">
     <h3>Mevcut başvuru sistemini güncelleyin</h3>
-    <p>Bu güncelleme başvuru kodlarını, başvuru düzenlemeyi, yedek listeyi, katılım onayını, eğitim içeriklerini ve gizli eğitim bağlantısını ekler. Eğitmeni olmayan odalara katılımcı başvurusunu açar. <b>Herkese Açık Arduino Eğitimi</b>, <b>TÜBİTAK 2204-A ve 2204-B Proje Geliştirme</b> ve <b>İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme</b> odalarını tabloya ekleyip başvuruya açar. Bu satırları elle eklemeniz gerekmez. Son yere aynı anda iki kişi başvurduğunda yalnızca biri kaydolabilir.</p>
+    <p>Bu güncelleme başvuru kodlarını, başvuru düzenlemeyi, yedek listeyi, katılım onayını, eğitim içeriklerini, en çok seçilen eğitmeni ve gizli eğitim bağlantısını ekler. Eğitmeni olmayan odalara katılımcı başvurusunu açar. <b>Herkese Açık Arduino Eğitimi</b>, <b>TÜBİTAK 2204-A ve 2204-B Proje Geliştirme</b> ve <b>İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme</b> odalarını tabloya ekleyip başvuruya açar. Bu satırları elle eklemeniz gerekmez. Son yere aynı anda iki kişi başvurduğunda yalnızca biri kaydolabilir.</p>
     <ol>
       <li>Tablonuzda <b>Dosya → Kopya oluştur</b> ile yedek alın.</li>
       <li>Yukarıdaki <b>Kodu kopyala</b> düğmesine basın.</li>
@@ -59,7 +59,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=15", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=16", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

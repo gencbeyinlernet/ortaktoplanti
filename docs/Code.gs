@@ -391,6 +391,16 @@ function icerik_(deger) {
   return s.length < 20 || s.length > 600 ? '' : s;
 }
 
+// Odada en çok seçilen eğitmenler. Eşitlikte hepsi döner, sayılar siteye gönderilmez.
+// Az seçimde kimin kimi seçtiği anlaşılacağı için üç seçimden önce boş döner.
+function enCokSecilen_(egitmenler, katilimcilar) {
+  const sayilar = egitmenler.map(e => katilimcilar.filter(k => e[0] && k[5] === e[0]).length);
+  const toplam = sayilar.reduce((a, b) => a + b, 0);
+  if (egitmenler.length < 2 || toplam < 3) return [];
+  const enCok = Math.max(...sayilar);
+  return egitmenler.filter((e, i) => sayilar[i] === enCok).map(e => e[0]);
+}
+
 // Eğitmen varsa seçim zorunludur. Boş tercih yalnızca henüz eğitmen yokken geçerlidir.
 function tercih_(secilen, egitmenler) {
   if (secilen === '' && !egitmenler.length) return ['Tercih yok', ''];
@@ -428,7 +438,9 @@ function islem_(istek, kilitle) {
   const katilimcilar = basvurular_(katilimciSayfasi, oda.id);
   if (istek.action === 'room_detail') {
     // Yalnızca herkese açık alanları döndür.
-    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik}));
+    const secilen = enCokSecilen_(egitmenler, katilimcilar);
+    const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik,
+      top: secilen.includes(r[0])}));
     const names = katilimcilar.map(r => r[2]);
     return {data: {teachers, names}};
   }
