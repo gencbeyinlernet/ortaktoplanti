@@ -619,12 +619,12 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 .upload span span { display: block; font-size: .76rem; font-weight: 550; color: var(--muted) }
 #room .privacy { display: flex; gap: 8px; margin: 18px 0 0; font-size: .78rem; line-height: 1.5 }
 .privacy i { font-size: 1rem; margin-top: 2px; color: #176964 }
-#submit, #start, #openCode, #join, #edit, #confirmYes { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
+#submit, #start, #openCode, #find, #join, #edit, #confirmYes { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
 #submit span, dialog .passive span { font: inherit }
 .registration h3:focus { outline: none }
 .textButton { color: #126762; font-size: .87rem; font-weight: 700; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px }
 .textButton:hover { color: #08403d }
-#rules .textButton, #codeForm .textButton, #application .textButton { display: block; margin: 8px auto 0 }
+#rules .textButton, #codeForm .textButton, #findForm .textButton, #application .textButton { display: block; margin: 8px auto 0 }
 #rules ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 14px }
 #rules li, #linkBox { display: flex; gap: 14px; align-items: flex-start }
 #rules li > i, #linkBox > i {
@@ -656,12 +656,12 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 .danger, .danger:hover { color: #a3331d }
 #cancel { flex: 1 0 100%; margin-top: 10px; padding: 13px; border: 1px solid #d9a094; border-radius: 12px; text-decoration: none }
 #cancel:hover { background: #fdf1ee }
-#cancelBox { margin-top: 12px; padding: 18px; background: #fdf1ee; border: 1px solid #e6b8ad; border-radius: 14px }
-#cancelBox p { margin: 6px 0 14px; font-size: .87rem; line-height: 1.5 }
-#cancelBox #cancelResult { margin: 0; color: #993e29; font-weight: 650 }
-#cancelTitle:focus { outline: none }
-#cancelYes { width: 100%; height: 52px; border-radius: 12px; background: #a3331d; color: #fff }
-#cancelNo { display: block; margin: 6px auto 0 }
+.deleteBox { margin-top: 12px; padding: 18px; background: #fdf1ee; border: 1px solid #e6b8ad; border-radius: 14px }
+#room .deleteBox p { margin: 6px 0 14px; font-size: .87rem; line-height: 1.5 }
+#room .deleteBox #cancelResult { margin: 0; color: #993e29; font-weight: 650 }
+#cancelTitle:focus, #findFound:focus { outline: none }
+#cancelYes, #findYes { width: 100%; height: 52px; border-radius: 12px; background: #a3331d; color: #fff }
+#cancelNo, #findNo { display: block; margin: 6px auto 0 }
 #mine dl { margin: 18px 0 12px }
 #mine dl > div { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); font-size: .9rem }
 #mine dt { flex: none; color: var(--muted) }
@@ -669,10 +669,10 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 #mineCode { font: 700 .93rem/1.4 ui-monospace,Menlo,Consolas,monospace; white-space: nowrap }
 #edit { margin-top: 18px }
 .mineActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px }
-#codeForm label { margin-top: 18px }
+#codeForm label, #findForm label { margin-top: 18px }
 #code { text-transform: uppercase }
 #code::placeholder { text-transform: none }
-#codeResult { color: #993e29; font-weight: 650; font-size: .87rem; margin: 10px 0 }
+#codeResult, #findResult { color: #993e29; font-weight: 650; font-size: .87rem; margin: 10px 0 }
 #result { color: #993e29; font-weight: 650; font-size: .87rem }
 #pending { padding: 18px; background: var(--paper); border-radius: 12px; margin-top: 18px; font-size: .9rem }
 #successMark { width: 64px; height: 64px; font-size: 2rem; margin-bottom: 20px }

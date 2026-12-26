@@ -129,6 +129,17 @@ function adVeFoto_(ad, foto) {
   return foto ? String(ad).trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr') + foto : '';
 }
 
+// Silinecek satırı "Silinen başvurular" sekmesine yazar. Organizatör gerekirse oradan geri alır.
+function arsivle_(kitap, sekme, satir, kaldigiOda, kaldigiSekme) {
+  let arsiv = kitap.getSheetByName('Silinen başvurular');
+  if (!arsiv) {
+    arsiv = kitap.insertSheet('Silinen başvurular');
+    arsiv.appendRow(['Silinme zamanı', 'Silindiği sekme', 'Kaldığı oda', 'Kaldığı sekme', 'Silinen satırın hücreleri']);
+    arsiv.getRange(1, 1, 1, 5).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
+  }
+  arsiv.appendRow([new Date(), sekme, kaldigiOda, kaldigiSekme].concat(satir));
+}
+
 // Aynı kişinin başvurularından ilkini bırakır. Diğerlerini "Silinen başvurular" sekmesine taşır.
 function ciftleriTasi_(kitap) {
   const kayitlar = [];
@@ -154,15 +165,7 @@ function ciftleriTasi_(kitap) {
     for (const iz of k.izler) if (!ilk.has(iz)) ilk.set(iz, k.kalan || k);
   }
   if (!fazla.length) return;
-  let arsiv = kitap.getSheetByName('Silinen başvurular');
-  if (!arsiv) {
-    arsiv = kitap.insertSheet('Silinen başvurular');
-    arsiv.appendRow(['Silinme zamanı', 'Silindiği sekme', 'Kaldığı oda', 'Kaldığı sekme', 'Silinen satırın hücreleri']);
-    arsiv.getRange(1, 1, 1, 5).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
-  }
-  for (const k of fazla) {
-    arsiv.appendRow([new Date(), k.ad, k.kalan.satir[1], k.kalan.ad].concat(k.satir));
-  }
+  for (const k of fazla) arsivle_(kitap, k.ad, k.satir, k.kalan.satir[1], k.kalan.ad);
   // Önce arşiv yazılsın. Satır numaraları kaymasın diye alttan başlayarak sil.
   SpreadsheetApp.flush();
   for (const k of fazla.sort((a, b) => b.no - a.no)) satirSil_(k.sayfa, k.no);
@@ -408,6 +411,10 @@ function islem_(istek, kilitle) {
     return {data: liste.map(r => ({rid: r[1], id: r[0], name: r[2], photo: r[7]}))};
   }
 
+  if (istek.action === 'find_application' || istek.action === 'delete_application') {
+    return kodsuzSilme_(kitap, odalar, istek, kilitle);
+  }
+
   const oda = odalar.find(o => o.id === istek.rid);
   if (!oda) return {error: 'Bu oda başvurulara kapalı.'};
   if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance'].includes(istek.action)) {
@@ -458,6 +465,40 @@ function islem_(istek, kilitle) {
   }
   SpreadsheetApp.flush();
   return {data: {code: kod}};
+}
+
+// Kodu olmayan kişi başvurusunu ad soyad ve kayıtlı e-postasıyla bulup siler.
+// Bu yolla kod, bağlantı veya başka bir bilgi verilmez.
+function kodsuzSilme_(kitap, odalar, istek, kilitle) {
+  const ad = sade_(istek.person);
+  const posta = metin_(istek.mail, 254).toLowerCase();
+  for (const sekme of ad && posta ? ['Eğitmenler', 'Katılımcılar'] : []) {
+    const sayfa = sayfa_(kitap, sekme);
+    const satirlar = satirlar_(sayfa);
+    for (let i = 0; i < satirlar.length; i++) {
+      const [oda, kisi, mail] = satirlar[i].slice(1);
+      if (mail.trim().toLowerCase() !== posta || sade_(kisi) !== ad) continue;
+      const bilgi = odalar.find(o => o.id === oda);
+      if (!bilgi) continue;
+      const role = sekme === 'Eğitmenler' ? 'teacher' : 'member';
+      if (istek.action === 'find_application') return {data: {rid: oda, title: bilgi.title, role}};
+      // Kişi ekranda hangi başvuruyu gördüyse yalnızca o silinir.
+      if (oda !== istek.rid || role !== istek.role) continue;
+      const kodHucresi = sayfa.getRange(i + 2, ekSutun_(sayfa, 'Başvuru kodu'));
+      const kod = kod_(kodHucresi.getDisplayValue()) || yeniKod_(role === 'teacher' ? 'E' : 'K');
+      kodHucresi.setValue(kod);
+      arsivle_(kitap, sekme, sayfa.getRange(i + 2, 1, 1, sayfa.getLastColumn()).getValues()[0], 'Kendisi sildi', '');
+      SpreadsheetApp.flush();
+      return basvurum_(kitap, bilgi, {action: 'cancel_application', code: kod}, kilitle);
+    }
+  }
+  return {code: 'NOT_FOUND', error: 'Bu ad ve e-postayla bir başvuru bulunamadı. Başvururken yazdığınız ad soyadı ve e-postayı girin.'};
+}
+
+// Büyük harf, boşluk ve Türkçe harf farkları aynı adı değiştirmez.
+function sade_(ad) {
+  return String(ad || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ').trim();
 }
 
 // Başvuru koduyla yapılan işlemler: görüntüleme, düzenleme, iptal ve katılım onayı.
@@ -579,6 +620,7 @@ function odaListesi_(kitap, odalar, katalog, son) {
     hasCodes: true, // Site, başvuru kodunu, düzenlemeyi ve toplu eğitmen listesini buna göre kullanır.
     waitlist: true, // Site, 100 kişiden sonra yedek başvuru almayı buna göre açar.
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
+    deleteByMail: true, // Site, kodsuz silmeyi buna göre gösterir.
     confirmHours,
     deadline: son ? son.toISOString() : null,
     memberCount: katilim.get(oda.id) || 0,
@@ -620,7 +662,7 @@ function doPost(e) {
     if (e.postData.contents.length > 35000) return yanit_({error: 'Başvuru çok büyük.'});
     const istek = JSON.parse(e.postData.contents);
     const surum = PropertiesService.getScriptProperties().getProperty('TABLO_SURUMU');
-    if (['apply_room', 'update_application', 'cancel_application', 'confirm_attendance'].includes(istek.action) || surum !== TABLO_SURUMU) {
+    if (['apply_room', 'update_application', 'cancel_application', 'delete_application', 'confirm_attendance'].includes(istek.action) || surum !== TABLO_SURUMU) {
       kilitle();
     }
     return yanit_(islem_(istek, kilitle));

@@ -650,7 +650,7 @@ $("#photo").onchange = () => {
 // Sağ bölümde aynı anda tek ekran görünür.
 function showPanel(session, name, focus) {
   session.panel = name;
-  for (const id of ["outcome", "rules", "application", "codeForm", "mine"]) $("#" + id).hidden = id !== name;
+  for (const id of ["outcome", "rules", "application", "codeForm", "findForm", "mine"]) $("#" + id).hidden = id !== name;
   if (!focus) return;
   $("#" + name + " h3").focus({preventScroll: true});
   $(".registration").scrollIntoView({block: "nearest"});
@@ -889,7 +889,11 @@ $("#cancelYes").onclick = async () => {
   if (currentRoom !== session) return;
   $("#cancelResult").textContent = message;
   if (message) return;
-  renderCapacity($("#roomCapacity"), room);
+  showDeleted(session, room);
+};
+
+function showDeleted(session, room) {
+  renderCapacity($("#roomCapacity"), session.room);
   $("#roster").hidden = true;
   $("#successMark").hidden = $("#linkSoon").hidden = $("#retry").hidden = true;
   $("#state").textContent = "Başvurunuz silindi.";
@@ -898,6 +902,99 @@ $("#cancelYes").onclick = async () => {
   $("#nextStep").hidden = $("#done").hidden = false;
   showPanel(session, "outcome");
   $("#done").focus({preventScroll: true});
+}
+
+// Kodu olmayan kişi ad soyad ve kayıtlı e-postasıyla başvurusunu bulup siler.
+let found = null;
+
+function clearFound(message = "") {
+  found = null;
+  $("#findBox").hidden = true;
+  $("#findResult").textContent = message;
+}
+
+for (const button of document.querySelectorAll(".findOld")) {
+  button.onclick = () => {
+    const session = currentRoom;
+    session.back = session.panel;
+    clearFound();
+    if (session.panel === "application") {
+      $("#findName").value = $("#fullname").value;
+      $("#findMail").value = $("#email").value;
+    }
+    showPanel(session, "findForm", true);
+  };
+}
+$("#findBack").onclick = () => showPanel(currentRoom, currentRoom.back, true);
+$("#findNo").onclick = () => {
+  clearFound("Başvurunuz silinmedi.");
+  $("#find").focus();
+};
+$("#findName").oninput = $("#findMail").oninput = () => clearFound();
+
+$("#findForm").onsubmit = async event => {
+  event.preventDefault();
+  const session = currentRoom;
+  if (session.submitting) return;
+  session.submitting = $("#find").disabled = true;
+  clearFound("Başvurunuz aranıyor…");
+  const person = $("#findName").value.trim();
+  const mail = $("#findMail").value.trim();
+  let message = "";
+  let result;
+  try {
+    result = await rpc("find_application", {person, mail});
+  } catch (error) {
+    message = error.message;
+  }
+  session.submitting = $("#find").disabled = false;
+  if (currentRoom !== session || person !== $("#findName").value.trim() || mail !== $("#findMail").value.trim()) return;
+  $("#findResult").textContent = message;
+  if (!result) return;
+  found = {person, mail, ...result};
+  const teacher = found.role === "teacher";
+  $("#findFound").textContent = "“" + found.title + "” odasındaki " + (teacher ? "eğitmen" : "katılımcı") + " başvurunuz silinsin mi?";
+  $("#findHint").textContent = (teacher ? "Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir. "
+    : "Sıranızı kaybedersiniz. ") + "Silinen kayıt, yanlışlık olursa geri alınabilsin diye yalnızca organizatörün tablosunda saklanır.";
+  $("#findBox").hidden = false;
+  $("#findFound").focus({preventScroll: true});
+  $("#findBox").scrollIntoView({block: "nearest"});
+};
+
+$("#findYes").onclick = async () => {
+  const session = currentRoom;
+  if (session.submitting || !found) return;
+  const {person, mail, rid, role} = found;
+  const buttons = [$("#findYes"), $("#findNo"), $("#find"), $("#findBack")];
+  session.submitting = true;
+  for (const button of buttons) button.disabled = true;
+  $("#findResult").textContent = "Başvurunuz siliniyor…";
+  let message = "";
+  const room = rooms.find(item => item.id === rid) || session.room;
+  try {
+    const counts = await rpc("delete_application", {person, mail, rid, role});
+    Object.assign(room, counts);
+    if (role === "teacher") room.teachers = undefined;
+    // Bu cihazda aynı başvurunun kodu varsa kaldır.
+    const code = codes[rid];
+    if (code && await readApplication(room, code).catch(() => true) === null) saveCode(rid);
+    updateCard(room);
+    renderRanking();
+  } catch (error) {
+    message = error.message;
+  }
+  session.submitting = false;
+  for (const button of buttons) button.disabled = false;
+  if (currentRoom !== session) return;
+  clearFound(message);
+  if (message) return;
+  $("#findForm").reset();
+  if (session.back !== "application") return showDeleted(session, room);
+  // Yeni başvurusunu yazarken eski kaydını silen kişi kaldığı yerden devam eder.
+  renderCapacity($("#roomCapacity"), session.room);
+  $("#findDuplicate").hidden = true;
+  $("#result").textContent = "Önceki başvurunuz silindi. Şimdi bu odaya başvurabilirsiniz.";
+  showPanel(session, "application", true);
 };
 
 async function openRoom(room, submittedRole) {
@@ -927,6 +1024,7 @@ async function openRoom(room, submittedRole) {
   $("#contentResult").textContent = "";
   $("#cancelBox").hidden = true;
   if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
+  for (const button of document.querySelectorAll(".findOld")) button.hidden = true;
   $("#retry").hidden = true;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -942,6 +1040,7 @@ async function openRoom(room, submittedRole) {
     return;
   }
   session.room = active;
+  for (const button of document.querySelectorAll("#rules .findOld, #codeForm .findOld")) button.hidden = !active.deleteByMail;
   updateCountdown();
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
@@ -1128,6 +1227,7 @@ form.onsubmit = async event => {
   const controls = [...form.elements].filter(control => !control.disabled);
   controls.forEach(control => control.disabled = true);
   $("#result").textContent = editing ? "Değişiklikler kaydediliyor…" : "Başvurunuz gönderiliyor…";
+  $("#findDuplicate").hidden = true;
   try {
     if (editing) {
       const {rid, person, mail, choice} = application;
@@ -1185,6 +1285,7 @@ form.onsubmit = async event => {
       }
     }
     $("#result").textContent = error.message;
+    $("#findDuplicate").hidden = Boolean(editing) || error.code !== "DUPLICATE" || !room.deleteByMail;
   }
 };
 
