@@ -11,7 +11,9 @@ const ekBaslik = {
   'Eğitmenler': 'Başvuru kodu',
   'Katılımcılar': 'Başvuru kodu'
 };
-const TABLO_SURUMU = '2';
+const TABLO_SURUMU = '3';
+// Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
+const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 
 function kurulum() {
   const kitap = SpreadsheetApp.getActiveSpreadsheet();
@@ -61,8 +63,29 @@ function tabloyuGuncelle_(kitap) {
     const alan = sayfa.getRange(2, sutun, n, 1);
     alan.setValues(alan.getDisplayValues().map(([kod], i) => [kod || (odaKodlari[i][0] ? yeniKod_(tur) : '')]));
   }
+  if (!kitap.getSheetByName('Ayarlar')) {
+    const ayarlar = kitap.insertSheet('Ayarlar');
+    ayarlar.getRange(1, 1, 2, 3).setValues([
+      ['Ayar', 'Değer', 'Açıklama'],
+      ['Son başvuru', new Date(ILK_SON_BASVURU), 'Bu tarihten sonra bütün odalar başvuruya kapanır. Süreyi değiştirmek için tarihi düzenleyin. Süre sınırı istemiyorsanız hücreyi boş bırakın.']
+    ]);
+    ayarlar.getRange(1, 1, 1, 3).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
+    ayarlar.getRange(2, 2).setNumberFormat('dd.MM.yyyy HH:mm');
+    ayarlar.setColumnWidths(1, 2, 180);
+    ayarlar.setColumnWidth(3, 620);
+  }
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+}
+
+// Son başvuru zamanı. Hücre boşsa veya tarih değilse süre sınırı yoktur.
+function sonBasvuru_(kitap) {
+  const sayfa = kitap.getSheetByName('Ayarlar');
+  const deger = sayfa && sayfa.getRange(2, 2).getValue();
+  if (Object.prototype.toString.call(deger) !== '[object Date]' || isNaN(deger)) return null;
+  // Saat yazılmadıysa o günün sonunu kabul et.
+  const saatsiz = Utilities.formatDate(deger, kitap.getSpreadsheetTimeZone(), 'HH:mm') === '00:00';
+  return new Date(deger.getTime() + (saatsiz ? 86399000 : 0));
 }
 
 function ekSutun_(sayfa) {
@@ -130,11 +153,12 @@ function basvuruSayilari_(sayfa) {
   return sayilar;
 }
 
-function odalar_(kitap) {
+function odalar_(kitap, son) {
   const sayfa = sayfa_(kitap, 'Odalar');
   const satirlar = satirlar_(sayfa);
   if (!satirlar.length) return [];
   const acik = sayfa.getRange(2, 4, satirlar.length, 1).getValues();
+  const sureBitti = Boolean(son) && Date.now() >= son.getTime();
   const kodlar = new Set();
   const odalar = [];
   satirlar.forEach(([kod, baslik, takvim], i) => {
@@ -144,7 +168,7 @@ function odalar_(kitap) {
     kodlar.add(id);
     odalar.push({
       id, no: i + 2, title: baslik.trim(), schedule: takvim,
-      open: acik[i][0] === true && Boolean(baslik.trim())
+      open: !sureBitti && acik[i][0] === true && Boolean(baslik.trim())
     });
   });
   return odalar;
@@ -181,8 +205,9 @@ function islem_(istek) {
   const ayarlar = PropertiesService.getScriptProperties();
   const kitap = SpreadsheetApp.openById(ayarlar.getProperty('TABLO'));
   if (ayarlar.getProperty('TABLO_SURUMU') !== TABLO_SURUMU) tabloyuGuncelle_(kitap);
-  const odalar = odalar_(kitap);
-  if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds);
+  const son = sonBasvuru_(kitap);
+  const odalar = odalar_(kitap, son);
+  if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds, son);
   if (istek.action === 'teacher_list') {
     // Yalnızca herkese açık alanları döndür.
     const liste = satirlar_(sayfa_(kitap, 'Eğitmenler')).filter(r => r[1]);
@@ -266,7 +291,7 @@ function islem_(istek) {
   return {data: {code: kod}};
 }
 
-function odaListesi_(kitap, odalar, katalog) {
+function odaListesi_(kitap, odalar, katalog, son) {
   const katilim = basvuruSayilari_(sayfa_(kitap, 'Katılımcılar'));
   const egitim = basvuruSayilari_(sayfa_(kitap, 'Eğitmenler'));
   // Başvuru almış odalar kapandıktan sonra da adı ve tarihiyle listelenir.
@@ -283,6 +308,7 @@ function odaListesi_(kitap, odalar, katalog) {
     ...oda,
     teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
     hasCodes: true, // Site, başvuru kodunu, düzenlemeyi ve toplu eğitmen listesini buna göre kullanır.
+    deadline: son ? son.toISOString() : null,
     memberCount: katilim.get(oda.id) || 0,
     teacherCount: egitim.get(oda.id) || 0
   }))};

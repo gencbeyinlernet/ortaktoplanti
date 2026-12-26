@@ -66,6 +66,11 @@ function setArt(element, art) {
 }
 
 const capacity = 100;
+let deadline = settings.deadline ? Date.parse(settings.deadline) : null;
+const expired = () => deadline !== null && Date.now() >= deadline;
+const deadlineText = () => new Date(deadline).toLocaleString("tr-TR", {
+  day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
+});
 
 // Başvuru kodları yalnızca bu tarayıcıda, oda koduna göre saklanır.
 let codes = {};
@@ -181,7 +186,7 @@ let shownTeachers = "";
 
 // Sayısı değişen veya eğitmenleri henüz alınmamış odalar.
 const missingTeachers = () => rooms.filter(room =>
-  room.teacherCount && room.teachers?.length !== room.teacherCount && (room.open || room.hasCodes));
+  room.teacherCount && room.teachers?.length !== room.teacherCount && (room.open || room.hasCodes || expired()));
 
 async function loadTeachers() {
   if (!live || teachersLoading || !missingTeachers().length) return;
@@ -443,16 +448,20 @@ async function loadRooms() {
     const query = settings.scriptUrl ? {catalogIds: catalog.map(room => room.id)} : {};
     const active = await rpc("room_list", query);
     legacyCounts = active.some(room => room.open !== false && !hasCounts(room));
+    // Tablodaki tarih config.js içindekinin yerine geçer. Eski betik tarih göndermez.
+    const sent = active.find(room => room.deadline !== undefined);
+    if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
+    updateCountdown();
     const byId = new Map(active.map(item => [item.id, item]));
     const merged = catalog.map(item => {
       const match = byId.get(item.id);
       if (!match) return {...item, open: false};
       byId.delete(item.id);
-      return { ...item, ...match, open: match.open !== false };
+      return { ...item, ...match, open: match.open !== false && !expired() };
     });
     // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
     for (const item of byId.values()) {
-      merged.push({ ...item, category: "Teknoloji", open: item.open !== false, art: 2 });
+      merged.push({ ...item, category: "Teknoloji", open: item.open !== false && !expired(), art: 2 });
     }
     lastUpdate = new Date();
     const sameCatalog = rooms.length === merged.length && rooms.every((room, i) =>
@@ -656,6 +665,8 @@ function showApplication(session, application, title) {
   renderCapacity($("#roomCapacity"), room);
   $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
 
+  updateCountdown();
+
   const member = application.role === "member";
   const full = room.memberCount >= capacity;
   $("#mineRole").textContent = member ? "Katılımcı başvurusu" : "Eğitmen başvurusu";
@@ -668,21 +679,22 @@ function showApplication(session, application, title) {
 
   const link = /^https?:\/\//i.test(application.link) ? application.link : "";
   $("#join").hidden = !link;
+  $("#joinSoon").hidden = Boolean(link);
   if (link) $("#join").href = link;
   else $("#join").removeAttribute("href");
   $("#linkBox").classList.toggle("ready", Boolean(link));
   $("#linkBox i").textContent = link ? "\uEADE" : "\uEA70";
   let state = "Başvurular devam ediyor";
-  let hint = "Kontenjan dolup başvurular kapandıktan sonra eğitim bağlantısı burada görünecek.";
+  let hint = (deadline ? "Son başvuru: " + deadlineText() + ". " : "") + "Başvurular kapandıktan sonra eğitime buradan katılacaksınız.";
   if (link) {
     state = "Eğitim bağlantınız hazır";
     hint = "Bu bağlantıyı yalnızca bu eğitime başvuranlar görebilir. Lütfen paylaşmayın.";
   } else if (!room.open) {
     state = "Eğitim bağlantısı bekleniyor";
-    hint = "Başvurular kapandı. Bağlantı eklendiğinde burada görünecek.";
+    hint = "Başvurular kapandı. Bağlantı eklendiğinde eğitime buradan katılacaksınız.";
   } else if (full) {
     state = "Kontenjan doldu, eğitim bağlantısı bekleniyor";
-    hint = "Başvurular kapatılıp bağlantı eklendiğinde burada görünecek.";
+    hint = "Başvurular kapanıp bağlantı eklendiğinde eğitime buradan katılacaksınız.";
   } else if (member && !application.choice && room.teacherCount) {
     state = "Odaya eğitmen katıldı";
     hint = "Başvurunuzu düzenleyerek eğitmeninizi seçebilirsiniz.";
@@ -708,7 +720,7 @@ async function openRoom(room, submittedRole) {
   $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
   renderCapacity($("#roomCapacity"), room);
   showPanel(session, "outcome");
-  $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = !submittedRole;
+  $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = $("#linkSoon").hidden = !submittedRole;
   $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
   if (submittedRole === "teacher") {
     $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Eğitim için seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz.";
@@ -725,12 +737,14 @@ async function openRoom(room, submittedRole) {
   const active = rooms.find(item => item.id === room.id);
   const applications = active?.memberCount + active?.teacherCount;
   if (loadError || !active || (!active.open && !(active.hasCodes && applications))) {
-    $("#state").textContent = loadError || "Bu oda için başvurular henüz açık değil.";
+    $("#state").textContent = loadError ||
+      (expired() ? "Başvurular kapandı." : "Bu oda için başvurular henüz açık değil.");
     $("#retry").hidden = !loadError;
     if (active) renderCapacity($("#roomCapacity"), active);
     return;
   }
   session.room = active;
+  updateCountdown();
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
   renderCapacity($("#roomCapacity"), active);
@@ -975,7 +989,47 @@ form.onsubmit = async event => {
   }
 };
 
+// Geri sayım. Süre dolunca sayfa yenilenmeden başvurular kapanır.
+let countdownEnded = false;
+function updateCountdown() {
+  const box = $("#countdown");
+  box.hidden = deadline === null;
+  const line = $("#remaining");
+  line.hidden = deadline === null || currentRoom?.room.open === false;
+  if (deadline === null) return;
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const parts = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
+  $("#countdownBoxes").hidden = !left;
+  $("#countdownTitle").textContent = left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
+  $("#countdownDate").textContent = left ? "Son başvuru: " + deadlineText()
+    : "Başvurduysanız eğitim bağlantısı için odanızı açın.";
+  $("#countdownBoxes").querySelectorAll("b").forEach((unit, i) => {
+    unit.textContent = String(parts[i]).padStart(2, "0");
+  });
+  const [days, hours, minutes] = parts;
+  let text = "Başvurular kapandı";
+  if (days) text = "Başvuruların kapanmasına " + days + " gün " + hours + " saat";
+  else if (left >= 60) text = "Başvuruların kapanmasına " + hours + " saat " + minutes + " dakika";
+  else if (left) text = "Başvuruların kapanmasına 1 dakikadan az";
+  if (line.lastChild.textContent !== text) line.lastChild.textContent = text;
+
+  if (left) {
+    countdownEnded = false;
+  } else if (!countdownEnded) {
+    countdownEnded = true;
+    for (const room of rooms) {
+      room.open = false;
+      updateCard(room);
+    }
+    if (dialog.open && !currentRoom.submitting && ["rules", "application", "mine"].includes(currentRoom.panel)) {
+      openRoom(currentRoom.room);
+    }
+  }
+}
+
 selectCategory("Tümü");
+updateCountdown();
+setInterval(updateCountdown, 1000);
 loading = loadRooms();
 setInterval(refreshRooms, refreshInterval);
 document.addEventListener("visibilitychange", () => {

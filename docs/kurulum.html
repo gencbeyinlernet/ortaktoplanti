@@ -37,6 +37,7 @@ textarea { width:100%; height:160px; font:13px monospace }
       <li>Aynı satırda <b>Eğitim bağlantısı</b> sütununa toplantı adresini yapıştırın. Adres <b>https://</b> ile başlamalı.</li>
       <li>Başvuranlar bağlantıyı başvurdukları odada görür. Kutuyu yeniden işaretlerseniz başvurular açılır ve bağlantı gizlenir.</li>
     </ol>
+    <p><b>Ayarlar</b> sekmesindeki <b>Son başvuru</b> tarihi geçince bütün odalar kendiliğinden kapanır. Süreyi uzatmak için bu tarihi değiştirin. Eğitim bağlantısını önceden ekleyebilirsiniz, başvuranlar bağlantıyı odaları kapanınca görür.</p>
     <p>Kodunu kaybeden kişinin kodunu <b>Katılımcılar</b> veya <b>Eğitmenler</b> sekmesindeki <b>Başvuru kodu</b> sütununda bulabilirsiniz. Kodu yalnızca kayıtlı e-posta adresine gönderin.</p>
   </section>
   <details><summary>İlk kez kurulum yapıyorum</summary>
@@ -54,7 +55,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=6", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=7", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

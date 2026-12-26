@@ -84,10 +84,13 @@ nav > a, nav button:hover, #helpButton { color: var(--gold) }
 .hero .wrap { position: relative }
 .heroImage {
   position: absolute;
-  height: 100%;
-  width: auto;
+  height: auto;
+  width: 66%;
   right: -6%;
-  mask-image: linear-gradient(90deg,transparent,black 22%,black 93%,transparent);
+  top: 50%;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(90deg,transparent,black 22%,black 93%,transparent),linear-gradient(transparent,black 9% 91%,transparent);
+  mask-composite: intersect;
 }
 .intro { position: relative; width: 53%; padding: clamp(42px,4vw,58px) 0 clamp(46px,4.3vw,64px) }
 .eyebrow { color: var(--gold); gap: 13px; letter-spacing: .21em; font-size: .73rem }
@@ -133,6 +136,22 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
 }
 @keyframes titleStar { 50% { transform: scale(.35) rotate(45deg); opacity: .3 } }
 .intro p { color: #ced8e1; max-width: min(480px,95%); font-size: clamp(1rem,1.23vw,1.12rem) }
+#countdown { margin-top: 24px; color: white }
+#countdownTitle { display: block; font-size: .95rem; font-weight: 700 }
+#countdownBoxes { display: flex; gap: 10px; margin: 10px 0 }
+#countdownBoxes span {
+  width: 78px;
+  padding: 9px 4px 8px;
+  text-align: center;
+  font-size: .78rem;
+  font-weight: 650;
+  color: #ced8e1;
+  background: #0b2236d9;
+  border: 1px solid #f3c77f66;
+  border-radius: 12px;
+}
+#countdownBoxes b { display: block; font: 600 1.9rem/1.1 Source,serif; color: var(--gold); font-variant-numeric: tabular-nums lining-nums }
+.intro #countdownDate { font-size: .88rem }
 .primary, .secondary, #filters button {
   width: fit-content;
   padding: 12px 22px;
@@ -615,6 +634,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #linkBox.ready { background: #e6f5f1 }
 #linkBox.ready > i { color: #09645d; background: #c9e8e0 }
 #join { margin-top: 12px }
+dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inline: 14px; gap: 10px; border-radius: 12px; border: 1px dashed #9fb0bd; background: #f1f4f6; color: #4a5c6d; opacity: 1 }
 #mine dl { margin: 18px 0 12px }
 #mine dl > div { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); font-size: .9rem }
 #mine dt { flex: none; color: var(--muted) }
@@ -746,6 +766,8 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
   .eyebrow::before { display: none }
   .titleOrg, .titleGold { margin-inline: auto }
   .titleOrg { font-size: .5em }
+  #countdownBoxes { justify-content: center; gap: 8px }
+  #countdownBoxes span { width: 70px }
   h1 { font-size: clamp(2.45rem,10.6vw,3.6rem); margin: 14px 0 }
   .toolbar { flex-wrap: wrap; gap: 8px }
   .toolbar h2 { font-size: clamp(1.25rem,5.9vw,1.9rem); gap: 6px }
