@@ -85,8 +85,48 @@ function tabloyuGuncelle_(kitap) {
     ayarlar.setColumnWidths(1, 2, 180);
     ayarlar.setColumnWidth(3, 620);
   }
+  ciftleriTasi_(kitap);
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+}
+
+function satirSil_(sayfa, no) {
+  // Google, başlığın altındaki son satırın silinmesine izin vermez.
+  if (sayfa.getMaxRows() === 2) sayfa.insertRowAfter(2);
+  sayfa.deleteRow(no);
+}
+
+// Aynı e-postayla yapılmış başvurulardan ilkini bırakır. Diğerlerini "Silinen başvurular" sekmesine taşır.
+function ciftleriTasi_(kitap) {
+  const kayitlar = [];
+  for (const [ad, zamanSirasi] of [['Eğitmenler', 6], ['Katılımcılar', 0]]) {
+    const sayfa = sayfa_(kitap, ad);
+    const n = sayfa.getLastRow() - 1;
+    if (n < 1) continue;
+    sayfa.getRange(2, 1, n, sayfa.getLastColumn()).getValues().forEach((satir, i) => {
+      const posta = String(satir[3]).trim().toLowerCase();
+      if (!satir[1] || !posta) return;
+      kayitlar.push({ad, sayfa, no: i + 2, satir, posta, zaman: zaman_(satir[zamanSirasi]) || Infinity});
+    });
+  }
+  // Zamanı okunamayan iki kayıtta fark NaN olur, o zaman tablodaki sıra geçerlidir.
+  kayitlar.sort((a, b) => a.zaman - b.zaman || a.no - b.no);
+  const ilk = new Map();
+  const fazla = kayitlar.filter(k => ilk.has(k.posta) || !ilk.set(k.posta, k));
+  if (!fazla.length) return;
+  let arsiv = kitap.getSheetByName('Silinen başvurular');
+  if (!arsiv) {
+    arsiv = kitap.insertSheet('Silinen başvurular');
+    arsiv.appendRow(['Silinme zamanı', 'Silindiği sekme', 'Kaldığı oda', 'Kaldığı sekme', 'Silinen satırın hücreleri']);
+    arsiv.getRange(1, 1, 1, 5).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
+  }
+  for (const k of fazla) {
+    const kalan = ilk.get(k.posta);
+    arsiv.appendRow([new Date(), k.ad, kalan.satir[1], kalan.ad].concat(k.satir));
+  }
+  // Önce arşiv yazılsın. Satır numaraları kaymasın diye alttan başlayarak sil.
+  SpreadsheetApp.flush();
+  for (const k of fazla.sort((a, b) => b.no - a.no)) satirSil_(k.sayfa, k.no);
 }
 
 function ayar_(kitap, ad) {
@@ -354,7 +394,7 @@ function islem_(istek, kilitle) {
   const liste = egitmenMi ? egitmenler : katilimcilar;
   // Yanıtı yolda kaybolan başvuru yeniden gönderilirse ikinci kayıt açma.
   if (liste.some(r => r.kod === kod)) return {data: {code: kod}};
-  const kisi = kisi_(istek, liste);
+  const kisi = kisi_(kitap, istek);
   if (kisi.error) return kisi;
   if (egitmenMi) {
     const ders = metin_(istek.course_name, 120);
@@ -418,16 +458,14 @@ function basvurum_(kitap, oda, istek, kilitle) {
   }
 
   if (istek.action === 'cancel_application') {
-    // Google, başlığın altındaki son satırın silinmesine izin vermez.
-    if (sayfa.getMaxRows() === 2) sayfa.insertRowAfter(2);
-    sayfa.deleteRow(kayit.no);
+    satirSil_(sayfa, kayit.no);
     SpreadsheetApp.flush();
     // Boşalan yere sıradaki yedeği hemen al.
     return {data: {open: oda.open, memberCount: sirali().length, teacherCount: egitmenler.length}};
   }
   if (istek.action === 'update_application') {
     if (!oda.open) return {code: 'CLOSED', error: 'Başvurular kapandığı için değişiklik yapılamaz.'};
-    const kisi = kisi_(istek, katilimcilar.filter(r => r !== kayit));
+    const kisi = kisi_(kitap, istek, kayit[3].trim().toLowerCase());
     if (kisi.error) return kisi;
     const tercih = tercih_(istek.choice, egitmenler);
     if (!tercih) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
@@ -461,10 +499,12 @@ function basvurum_(kitap, oda, istek, kilitle) {
     [ASIL]: 'main', [YEDEK]: 'reserve', [BEKLIYOR]: 'called',
     [ONAYLADI]: 'confirmed', [KATILMIYOR]: 'declined', [SURESI_DOLDU]: 'expired'
   };
+  // Seçtiği eğitmen artık odada değilse yeniden seçebilsin.
+  const secili = egitmenler.some(r => r[0] && r[0] === kayit[5]);
   // Bağlantı yalnızca başvurular kapandıktan sonra ve katılımını onaylayanlara verilir.
   return {data: {
     ...ortak, role: 'member', name: kayit[2], mail: kayit[3],
-    choice: kayit[5], teacherName: kayit[5] ? kayit[4] : '',
+    choice: secili ? kayit[5] : '', teacherName: secili ? kayit[4] : '',
     status: durumlar[kayit.durum],
     reserveRank: katilimcilar.filter(r => r.durum === YEDEK).indexOf(kayit) + 1,
     confirmBy: kayit.durum === BEKLIYOR && kayit.son ? new Date(kayit.son).toISOString() : null,
@@ -500,14 +540,21 @@ function odaListesi_(kitap, odalar, katalog, son) {
   }))};
 }
 
-function kisi_(istek, digerleri) {
+// Bütün eğitimler aynı saatte yapılır. Bu yüzden bir kişi, rolü ne olursa olsun tek başvuru yapabilir.
+function kisi_(kitap, istek, mevcutPosta) {
   const ad = metin_(istek.person, 90);
   const posta = metin_(istek.mail, 254).toLowerCase();
   if (ad.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posta)) {
     return {error: 'Adınızı ve e-posta adresinizi kontrol edin.'};
   }
-  if (digerleri.some(r => r[3].toLowerCase() === posta)) {
-    return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle bu odada zaten bir başvuru var.'};
+  if (posta === mevcutPosta) return {ad, posta};
+  const kayitli = sayfaAdi => satirlar_(sayfa_(kitap, sayfaAdi))
+    .some(r => r[1] && r[3].trim().toLowerCase() === posta);
+  const egitmen = kayitli('Eğitmenler');
+  if (egitmen || kayitli('Katılımcılar')) {
+    return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle zaten bir ' + (egitmen ? 'eğitmen' : 'katılımcı') +
+      ' başvurusu var. Bir kişi yalnızca bir odaya, eğitmen veya katılımcı olarak başvurabilir. ' +
+      (egitmen ? 'Değişiklik için organizatöre yazın.' : 'Odanızı değiştirmek için önce o başvuruyu iptal edin.')};
   }
   return {ad, posta};
 }

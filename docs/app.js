@@ -606,7 +606,7 @@ function updateFields() {
   else if (full) $("#pending").textContent = "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor.";
   else if (blocked) $("#pending").textContent = "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
   else $("#pending").textContent = "Bu odada henüz eğitmen yok. Eğitmen seçmeden başvurabilirsiniz.";
-  $("#sameTime").hidden = teacher || Boolean(editing);
+  $("#sameTime").hidden = Boolean(editing);
   $("#result").textContent = "";
 }
 
@@ -868,7 +868,7 @@ $("#cancelYes").onclick = async () => {
   $("#successMark").hidden = $("#linkSoon").hidden = $("#retry").hidden = true;
   $("#state").textContent = "Başvurunuz silindi.";
   $("#nextStep").textContent = room.open
-    ? "Fikriniz değişirse başvurular açıkken yeniden başvurabilirsiniz." : "Haber verdiğiniz için teşekkür ederiz.";
+    ? "Başvurular açıkken bu odaya veya başka bir odaya yeniden başvurabilirsiniz." : "Haber verdiğiniz için teşekkür ederiz.";
   $("#nextStep").hidden = $("#done").hidden = false;
   showPanel(session, "outcome");
   $("#done").focus({preventScroll: true});
