@@ -122,7 +122,12 @@ const catalog = [
   },
   {
     id: "ot-arduino", category: "Teknoloji", art: 24,
-    title: "Arduino ile Ortaokul Yarışmalarına Proje Hazırlama",
-    description: "Akıllı sulama, engel algılayan baston ve çizgi izleyen robot gibi proje fikirlerini inceleyin. Birini Arduino ile devreye dönüştürüp yarışma sunumuna hazırlayın."
+    title: "Herkese Açık Arduino Eğitimi",
+    description: "Her yaşa ve seviyeye açık bu eğitimde LED, sensör ve motorlarla ilk devrenizi kurun. Akıllı sulama veya çizgi izleyen robot gibi bir proje geliştirin."
+  },
+  {
+    id: "ot-tubitak", category: "Eğitim", art: 25,
+    title: "TÜBİTAK 2204-A ve 2204-B Proje Geliştirme",
+    description: "Lise (2204-A) ve ortaokul (2204-B) araştırma projeleri yarışmalarına hazırlanın. Fikrinizi araştırma sorusuna dönüştürün, yöntemini planlayın ve raporunu yazın."
   }
 ];

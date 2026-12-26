@@ -210,7 +210,7 @@ let shownTeachers = "";
 
 // Sayısı değişen veya eğitmenleri henüz alınmamış odalar.
 const missingTeachers = () => rooms.filter(room =>
-  room.teacherCount && room.teachers?.length !== room.teacherCount && (room.open || room.hasCodes || expired()));
+  (room.teachers?.length || 0) !== (room.teacherCount || 0) && (room.open || room.hasCodes || expired()));
 
 async function loadTeachers() {
   if (!live || teachersLoading || !missingTeachers().length) return;
@@ -723,7 +723,7 @@ function showApplication(session, application, title) {
   $("#mineName").textContent = application.name;
   $("#mineMail").textContent = application.mail;
   $("#mineChoice").hidden = !member;
-  $("#mineChoice dd").textContent = application.teacherName || "Henüz seçilmedi";
+  $("#mineChoice dd").textContent = application.teacherName || (application.teacherLeft ? "Seçtiğiniz eğitmen ayrıldı" : "Henüz seçilmedi");
   $("#mineCode").textContent = application.code;
 
   const link = /^https?:\/\//i.test(application.link) ? application.link : "";
@@ -754,6 +754,10 @@ function showApplication(session, application, title) {
   } else if (!room.open) {
     state = "Eğitim bağlantısı bekleniyor";
     hint = "Başvurular kapandı." + (confirmNote || " Bağlantı eklendiğinde eğitime buradan katılacaksınız.");
+  } else if (application.teacherLeft) {
+    state = "Seçtiğiniz eğitmen odadan ayrıldı";
+    hint = "Başvurunuz ve sıranız korunuyor. " + (room.teacherCount
+      ? "Başvurunuzu düzenleyerek başka bir eğitmen seçebilirsiniz." : "Odaya yeni bir eğitmen katılınca seçim yapabilirsiniz.");
   } else if (member && !application.choice && room.teacherCount) {
     state = "Odaya eğitmen katıldı";
     hint = "Başvurunuzu düzenleyerek eğitmeninizi seçebilirsiniz.";
@@ -783,12 +787,14 @@ function showApplication(session, application, title) {
   // Kendiliğinden yenileme, henüz kaydedilmemiş yazıyı silmesin.
   if (session.content === undefined || content.value === session.content) content.value = application.content ?? "";
   session.content = application.content;
-  // Bağlantı paylaşıldıktan sonra bunun yerini "Katılamayacağım" alır. Eski betik iptali desteklemez.
-  $("#cancel").hidden = !status || application.linkShared;
+  // Katılımcıda, bağlantı paylaşıldıktan sonra bunun yerini "Katılamayacağım" alır. Eski betik silmeyi desteklemez.
+  $("#cancel").hidden = member ? !status || application.linkShared : !application.canCancel;
   if ($("#cancel").hidden) $("#cancelBox").hidden = true;
-  $("#cancelHint").textContent = "Sıranızı kaybedersiniz ve bu işlem geri alınamaz. " + (room.open
-    ? "Yeniden başvurursanız listenin sonuna eklenirsiniz."
-    : "Başvurular kapandığı için bu odaya yeniden başvuramazsınız.");
+  $("#cancelHint").textContent = (member ? "Sıranızı kaybedersiniz ve bu işlem geri alınamaz. "
+    : "Adınız, fotoğrafınız ve eğitim içeriğiniz odadan kaldırılır. Bu işlem geri alınamaz. ") + (!room.open
+    ? "Başvurular kapandığı için bu odaya yeniden başvuramazsınız."
+    : member ? "Yeniden başvurursanız listenin sonuna eklenirsiniz."
+      : "Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir.");
   $("#check").hidden = Boolean(link);
   $("#check").textContent = "Durumu kontrol et";
 }
@@ -871,6 +877,7 @@ $("#cancelYes").onclick = async () => {
       if (error.code !== "NOT_FOUND") throw error;
     });
     if (counts) Object.assign(room, counts);
+    if (application.role === "teacher") room.teachers = undefined;
     if (codes[room.id] === application.code) saveCode(room.id);
     updateCard(room);
     renderRanking();

@@ -18,7 +18,12 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '3';
+const TABLO_SURUMU = '4';
+// Tablo güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
+const YENI_ODALAR = [
+  ['ot-arduino', 'Herkese Açık Arduino Eğitimi'],
+  ['ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme']
+];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 
@@ -85,9 +90,28 @@ function tabloyuGuncelle_(kitap) {
     ayarlar.setColumnWidths(1, 2, 180);
     ayarlar.setColumnWidth(3, 620);
   }
+  yeniOdalariAc_(kitap);
   ciftleriTasi_(kitap);
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+}
+
+function yeniOdalariAc_(kitap) {
+  const sayfa = sayfa_(kitap, 'Odalar');
+  const n = sayfa.getLastRow() - 1;
+  const kodlar = n > 0 ? sayfa.getRange(2, 1, n, 1).getDisplayValues().map(r => r[0].trim()) : [];
+  for (const [kod, baslik] of YENI_ODALAR) {
+    let sira = kodlar.indexOf(kod);
+    if (sira < 0) {
+      // Boş satırlardaki onay kutuları da dolu sayılır. Yeni oda son oda kodunun altına yazılır.
+      sira = kodlar.map(Boolean).lastIndexOf(true) + 1;
+      kodlar[sira] = kod;
+    }
+    const no = sira + 2;
+    if (no > sayfa.getMaxRows()) sayfa.insertRowAfter(no - 1);
+    sayfa.getRange(no, 1, 1, 2).setValues([[kod, baslik]]);
+    sayfa.getRange(no, 4).insertCheckboxes().setValue(true);
+  }
 }
 
 function satirSil_(sayfa, no) {
@@ -320,7 +344,8 @@ function odalar_(kitap, son) {
   satirlar.forEach(([kod, baslik, takvim], i) => {
     if (!kod.trim()) return;
     const id = kod.trim();
-    if (kodlar.has(id)) throw Error('Oda kodları benzersiz olmalı.');
+    // Aynı kod iki kez yazılırsa ilk satır geçerlidir. Bütün site durmaz.
+    if (kodlar.has(id)) return;
     kodlar.add(id);
     odalar.push({
       id, no: i + 2, title: baslik.trim(), schedule: takvim,
@@ -459,12 +484,17 @@ function basvurum_(kitap, oda, istek, kilitle) {
       egitmenSayfasi.getRange(egitmen.no, ekSutun_(egitmenSayfasi, 'Eğitim içeriği')).setValue(icerik);
       SpreadsheetApp.flush();
       egitmen.icerik = icerik;
+    } else if (istek.action === 'cancel_application') {
+      // Onu seçen katılımcılar odada kalır ve yeniden eğitmen seçebilir.
+      satirSil_(egitmenSayfasi, egitmen.no);
+      SpreadsheetApp.flush();
+      return {data: {open: oda.open, memberCount: katilimcilar.length, teacherCount: egitmenler.length - 1}};
     } else if (istek.action !== 'my_application') {
-      return {error: 'Eğitmen başvurusunu iptal etmek için organizatöre yazın.'};
+      return {error: 'Geçersiz işlem.'};
     }
     return {data: {
       ...ortak, role: 'teacher', name: egitmen[2], mail: egitmen[3],
-      choice: null, teacherName: '', content: egitmen.icerik, link
+      choice: null, teacherName: '', content: egitmen.icerik, link, canCancel: true
     }};
   }
 
@@ -516,6 +546,7 @@ function basvurum_(kitap, oda, istek, kilitle) {
   return {data: {
     ...ortak, role: 'member', name: kayit[2], mail: kayit[3],
     choice: secili ? kayit[5] : '', teacherName: secili ? kayit[4] : '',
+    teacherLeft: Boolean(kayit[5]) && !secili,
     status: durumlar[kayit.durum],
     reserveRank: katilimcilar.filter(r => r.durum === YEDEK).indexOf(kayit) + 1,
     confirmBy: kayit.durum === BEKLIYOR && kayit.son ? new Date(kayit.son).toISOString() : null,
@@ -566,7 +597,7 @@ function kisi_(kitap, istek, mevcutPosta) {
   if (egitmen || kayitli('Katılımcılar')) {
     return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle ' + (egitmen ? 'veya aynı ad ve fotoğrafla zaten bir eğitmen' : 'zaten bir katılımcı') +
       ' başvurusu var. Bir kişi yalnızca bir odaya, eğitmen veya katılımcı olarak başvurabilir. ' +
-      (egitmen ? 'Değişiklik için organizatöre yazın.' : 'Odanızı değiştirmek için önce o başvuruyu iptal edin.')};
+      'Odanızı değiştirmek için önce o başvuruyu silin.'};
   }
   return {ad, posta};
 }
