@@ -54,11 +54,11 @@ button:disabled { cursor: default; opacity: .55 }
 .wrap { width: min(87%,1250px); margin-inline: auto }
 header, .hero, footer { color: white; background: var(--night) }
 header { border-bottom: 1px solid #ffffff20 }
-.bar, .brand, nav, #helpButton, .toolbar, .primary, .secondary, footer .wrap, .cardAction, .teacher, .eyebrow {
+.bar, .brand, nav, #helpButton, .toolbar, .primary, .secondary, footer .wrap, .teacher, .eyebrow {
   display: flex;
   align-items: center;
 }
-.bar, .toolbar, footer .wrap, .cardAction { justify-content: space-between }
+.bar, .toolbar, footer .wrap { justify-content: space-between }
 .bar { min-height: 86px; gap: 20px }
 .brand { gap: 14px; line-height: 1.35; font-size: 1rem; font-weight: 750 }
 .brand img { width: 58px; height: 58px; border-radius: 50% }
@@ -305,19 +305,23 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
 #filters button { padding: 8px 18px; border-radius: 30px; font-size: .87rem }
 #filters button:hover, .secondary:hover { border-color: #8394a6 }
 #filters button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink) }
-#cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 25px 21px }
+#cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: stretch; gap: 18px }
 .card {
-  background: white;
+  --cardNight: #0a1a2c;
+  width: 100%;
+  background: var(--cardNight);
+  color: white;
   border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid #132a4216;
-  box-shadow: 0 3px 10px #14283e06;
+  box-shadow: 0 3px 10px #14283e12;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 1;
   position: relative;
+  isolation: isolate;
   transition: transform .25s, box-shadow .25s;
 }
-.card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px #10223919 }
+.card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px #10223938 }
 .cover { position: relative; overflow: hidden; background: var(--night); aspect-ratio: 1.44; width: 100% }
 .cover::before {
   content: "";
@@ -329,16 +333,19 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
   transition: transform .4s;
 }
 .card:hover .cover::before { transform: scale(1.04) }
-.card small, .body small { color: #186b70 }
-.card small { margin: 19px 20px 6px }
-.card h3 { margin: 0 20px 21px; font-weight: 780; text-wrap: pretty }
-.cardAction { border-top: 1px solid #e5e7e8; margin: 0 20px; min-height: 55px; gap: 8px; font-size: .85rem; font-weight: 760 }
-.cardAction button::after { content: ""; position: absolute; inset: 0 }
-.cardAction button:focus-visible { outline: none }
+.body small { color: #186b70 }
+/* Resim kartın üstünü kaplar, altta yazıların arkasında koyu zemine karışır. */
+.card .cover { position: absolute; inset: 0; z-index: -1; height: 100%; aspect-ratio: auto; border-radius: inherit; background: var(--cardNight) }
+.card .cover::before, .card .cover canvas { inset: 0 auto auto 50%; width: 110%; height: auto; aspect-ratio: 1.44; translate: -50% 0; mask-image: linear-gradient(black 62%,transparent) }
+.card .cover::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent,#0a1a2cd9 45%,var(--cardNight)) }
+.card small { margin: 52% 16px 4px; color: #8fe0d2 }
+.card h3 { margin: 0 16px 9px; font-size: 1.08rem; line-height: 1.28; font-weight: 780; text-wrap: pretty }
+.card button { position: absolute; inset: 0 }
+.card button:focus-visible { outline: none }
 .card:focus-within { outline: 3px solid #3b9ab9; outline-offset: 3px }
-.cardAction button span { margin-left: 5px; font: 19px Arial; vertical-align: middle }
-.open { color: #12694e; font-size: .75rem; display: inline-flex; gap: 6px; align-items: center }
-.open::before { content: ""; width: 7px; height: 7px; background: #15946b; border-radius: 50% }
+.badge { position: absolute; top: 11px; left: 11px; padding: 4px 10px; border-radius: 20px; background: #0a1a2cd9; color: white; font-size: .75rem; font-weight: 700; display: inline-flex; gap: 6px; align-items: center }
+.badge::before { content: ""; width: 7px; height: 7px; background: #9fb0c0; border-radius: 50% }
+.badge.open::before { background: #3fdca6 }
 #empty { text-align: center; padding: 55px 0; color: var(--muted) }
 #empty button { margin: 18px auto }
 footer .wrap { padding: 32px 0; gap: 30px; font-size: .86rem; color: #d1dce6 }
@@ -405,7 +412,11 @@ i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
   min-height: 44px;
 }
 .toolbar .popularButton:hover, #checkButton:hover { text-decoration: underline }
-.cardStats { margin: auto 20px 17px }
+.cardStats { margin: 0 16px 15px }
+.card .counts { justify-content: flex-start; gap: 3px 14px; color: #d5e0ea }
+.card .counts i { color: #8fe0d2 }
+.card .full .participants { color: #ffb59a }
+.card progress, .card .limits { display: none }
 .capacity { font-size: .8rem; font-variant-numeric: tabular-nums; width: 100% }
 .counts, .limits, .counts span { display: flex; align-items: center; gap: 4px }
 .counts, .limits { justify-content: space-between; flex-wrap: wrap }
@@ -700,7 +711,6 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .intro p { max-width: 86% }
 }
 @media (max-width:920px) {
-  #cards { grid-template-columns: repeat(2,minmax(0,1fr)) }
   h1 { font-size: 5.9vw }
   .bar { min-height: 76px }
   .brand { font-size: .88rem; gap: 9px }
@@ -823,19 +833,25 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .search { width: 100%; margin-top: 17px }
   .search input { font-size: 1rem }
   #odalar { padding: 30px 0 45px }
+  #cards { grid-template-columns: repeat(2,minmax(0,1fr)) }
   #filters { gap: 7px; margin: 16px 0 22px }
   #filters button { font-size: .8rem; padding: 7px 12px }
-  #cards { gap: 16px }
-  .cardAction { flex-wrap: wrap; padding: 10px 0 }
   .body { padding: 20px }
   dialog { max-height: 96dvh; border-radius: 16px }
   .close { width: 44px; height: 44px }
   dialog h2 { font-size: 1.65rem }
 }
 @media (max-width:540px) {
-  #cards { grid-template-columns: 1fr }
+  #cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
   .cover { aspect-ratio: 1.6 }
-  .card h3 { font-size: 1.24rem }
+  .card { aspect-ratio: .74 }
+  .card .cover::before, .card .cover canvas { width: 128% }
+  .card small { margin: 56% 12px 3px; font-size: .62rem }
+  .card h3 { margin: 0 12px 8px; font-size: .92rem }
+  .cardStats { margin: 0 12px 12px }
+  .card .counts { font-size: .72rem }
+  .badge { top: 7px; left: 7px; padding: 2px 7px; gap: 4px; font-size: .64rem }
+  .badge::before { width: 6px; height: 6px }
 }
 @media (max-width:380px) {
   nav { font-size: .73rem; gap: 3px }

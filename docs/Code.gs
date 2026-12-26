@@ -18,7 +18,7 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '6';
+const TABLO_SURUMU = '7';
 // Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
   [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
@@ -28,6 +28,13 @@ const YENI_ODALAR = [
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
+// Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
+const SIFIRLA = 'Başvuruları sıfırla';
+const GERI_GETIR = 'Başvuruları geri getir';
+const kutular = {
+  [SIFIRLA]: 'Kutuyu işaretleyince bütün eğitmen ve katılımcı başvuruları yedeklenir ve silinir. Odalar ve ayarlar değişmez.',
+  [GERI_GETIR]: 'Kutuyu işaretleyince son sıfırlamada silinen başvurular geri gelir. Sıfırlamadan sonra gelen başvurular da kalır.'
+};
 
 function kurulum() {
   const kitap = SpreadsheetApp.getActiveSpreadsheet();
@@ -73,15 +80,29 @@ function tabloyuGuncelle_(kitap) {
         sayfa.getRange(2, sutun, sayfa.getMaxRows() - 1, 1).setNumberFormat('dd.MM.yyyy HH:mm');
       }
     }
-    const n = sayfa.getLastRow() - 1;
-    if (ad === 'Odalar' || n < 1) continue;
-    const tur = ad === 'Eğitmenler' ? 'E' : 'K';
-    const odaKodlari = sayfa.getRange(2, 2, n, 1).getDisplayValues();
-    const alan = sayfa.getRange(2, ekSutun_(sayfa, 'Başvuru kodu'), n, 1);
-    alan.setValues(alan.getDisplayValues().map(([kod], i) => [kod || (odaKodlari[i][0] ? yeniKod_(tur) : '')]));
+    if (ad !== 'Odalar') kodlariTamamla_(sayfa);
   }
-  if (!kitap.getSheetByName('Ayarlar')) {
-    const ayarlar = kitap.insertSheet('Ayarlar');
+  ayarlariKur_(kitap);
+  yeniOdalariAc_(kitap);
+  ciftleriTasi_(kitap);
+  SpreadsheetApp.flush();
+  PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+}
+
+function kodlariTamamla_(sayfa) {
+  const sutun = ekSutun_(sayfa, 'Başvuru kodu');
+  const n = sayfa.getLastRow() - 1;
+  if (!sutun || n < 1) return;
+  const tur = sayfa.getName() === 'Eğitmenler' ? 'E' : 'K';
+  const odaKodlari = sayfa.getRange(2, 2, n, 1).getDisplayValues();
+  const alan = sayfa.getRange(2, sutun, n, 1);
+  alan.setValues(alan.getDisplayValues().map(([kod], i) => [kod || (odaKodlari[i][0] ? yeniKod_(tur) : '')]));
+}
+
+function ayarlariKur_(kitap) {
+  let ayarlar = kitap.getSheetByName('Ayarlar');
+  if (!ayarlar) {
+    ayarlar = kitap.insertSheet('Ayarlar');
     ayarlar.getRange(1, 1, 3, 3).setValues([
       ['Ayar', 'Değer', 'Açıklama'],
       ['Son başvuru', new Date(ILK_SON_BASVURU), 'Bu tarihten sonra bütün odalar başvuruya kapanır. Süreyi değiştirmek için tarihi düzenleyin. Süre sınırı istemiyorsanız hücreyi boş bırakın.'],
@@ -92,10 +113,90 @@ function tabloyuGuncelle_(kitap) {
     ayarlar.setColumnWidths(1, 2, 180);
     ayarlar.setColumnWidth(3, 620);
   }
-  yeniOdalariAc_(kitap);
-  ciftleriTasi_(kitap);
+  const adlar = ayarlar.getRange(1, 1, ayarlar.getLastRow(), 1).getDisplayValues().map(r => r[0]);
+  for (const ad of Object.keys(kutular)) {
+    if (adlar.includes(ad)) continue;
+    const no = ayarlar.getLastRow() + 1;
+    ayarlar.getRange(no, 1, 1, 3).setValues([[ad, false, kutular[ad]]]);
+    ayarlar.getRange(no, 2).insertCheckboxes();
+  }
+}
+
+// Tablo açılınca Ayarlar sekmesindeki kutular eksikse eklenir.
+function onOpen(e) {
+  ayarlariKur_(e.source);
+}
+
+// Yalnızca tabloyu düzenleyebilen kişi bu kutuları işaretleyebilir.
+function onEdit(e) {
+  const sayfa = e.range.getSheet();
+  if (sayfa.getName() !== 'Ayarlar' || e.range.getColumn() !== 2 || e.range.getValue() !== true) return;
+  const no = e.range.getRow();
+  const ad = sayfa.getRange(no, 1).getValue();
+  if (!kutular[ad]) return;
+  sayfa.getRange(no, 2).setValue(false);
+  const kilit = LockService.getScriptLock();
+  let sonuc;
+  try {
+    if (!kilit.tryLock(10000)) throw Error('KILIT');
+    sonuc = ad === SIFIRLA ? basvurulariSifirla_(e.source) : basvurulariGeriGetir_(e.source);
+  } catch (hata) {
+    sonuc = 'İşlem tamamlanamadı, yeniden deneyin. Hata: ' + hata.message;
+  } finally {
+    if (kilit.hasLock()) kilit.releaseLock();
+  }
+  const saat = Utilities.formatDate(new Date(), e.source.getSpreadsheetTimeZone(), 'dd.MM.yyyy HH:mm');
+  sayfa.getRange(no, 3).setValue(kutular[ad] + ' Son işlem (' + saat + '): ' + sonuc);
+  e.source.toast(sonuc);
+}
+
+const yedekAdi_ = (damga, ad) => 'Yedek ' + damga + ' ' + ad;
+
+function basvurulariSifirla_(kitap) {
+  const sayfalar = ['Eğitmenler', 'Katılımcılar'].map(ad => sayfa_(kitap, ad));
+  const toplam = sayfalar.reduce((t, sayfa) => t + satirlar_(sayfa).filter(r => r[1]).length, 0);
+  if (!toplam) return 'Silinecek başvuru yok.';
+  const damga = Utilities.formatDate(new Date(), kitap.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH.mm.ss');
+  for (const sayfa of sayfalar) {
+    const yedek = sayfa.copyTo(kitap).setName(yedekAdi_(damga, sayfa.getName()));
+    if (yedek.getLastRow() !== sayfa.getLastRow()) throw Error('Yedek alınamadı, hiçbir başvuru silinmedi.');
+  }
+  // İki yedek de yazılmadan hiçbir başvuru silinmez.
   SpreadsheetApp.flush();
-  PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
+  PropertiesService.getScriptProperties().setProperty('SON_YEDEK', damga);
+  for (const sayfa of sayfalar) {
+    if (sayfa.getLastRow() > 1) sayfa.getRange(2, 1, sayfa.getLastRow() - 1, sayfa.getLastColumn()).clearContent();
+  }
+  SpreadsheetApp.flush();
+  return toplam + ' başvuru yedeklendi ve silindi.';
+}
+
+function basvurulariGeriGetir_(kitap) {
+  const ayarlar = PropertiesService.getScriptProperties();
+  const damga = ayarlar.getProperty('SON_YEDEK');
+  const ciftler = ['Eğitmenler', 'Katılımcılar']
+    .map(ad => [sayfa_(kitap, ad), kitap.getSheetByName(yedekAdi_(damga, ad))]);
+  if (!damga || ciftler.some(([, yedek]) => !yedek)) return 'Geri getirilecek yedek yok.';
+  let toplam = 0;
+  for (const [sayfa, yedek] of ciftler) {
+    const n = yedek.getLastRow() - 1;
+    if (n < 1) continue;
+    toplam += yedek.getRange(2, 2, n, 1).getDisplayValues().filter(r => r[0]).length;
+    sayfa.insertRowsBefore(2, n);
+    // Yedekten sonra sütun eklenmiş olabilir. Her sütun başlığından bulunur.
+    yedek.getRange(1, 1, 1, yedek.getLastColumn()).getDisplayValues()[0].forEach((baslik, i) => {
+      const sutun = baslik && ekSutun_(sayfa, baslik);
+      if (sutun) yedek.getRange(2, i + 1, n, 1).copyTo(sayfa.getRange(2, sutun, n, 1));
+    });
+    kodlariTamamla_(sayfa);
+  }
+  SpreadsheetApp.flush();
+  // Sıfırlamadan sonra yeniden başvuranların ilk başvurusu kalır.
+  const tasinan = ciftleriTasi_(kitap);
+  SpreadsheetApp.flush();
+  ayarlar.deleteProperty('SON_YEDEK');
+  return toplam + ' başvuru geri getirildi.'
+    + (tasinan ? ' Aynı kişiye ait ' + tasinan + ' fazla başvuru Silinen başvurular sekmesine taşındı.' : '');
 }
 
 function yeniOdalariAc_(kitap) {
@@ -165,11 +266,12 @@ function ciftleriTasi_(kitap) {
     if (k.kalan) fazla.push(k);
     for (const iz of k.izler) if (!ilk.has(iz)) ilk.set(iz, k.kalan || k);
   }
-  if (!fazla.length) return;
+  if (!fazla.length) return 0;
   for (const k of fazla) arsivle_(kitap, k.ad, k.satir, k.kalan.satir[1], k.kalan.ad);
   // Önce arşiv yazılsın. Satır numaraları kaymasın diye alttan başlayarak sil.
   SpreadsheetApp.flush();
   for (const k of fazla.sort((a, b) => b.no - a.no)) satirSil_(k.sayfa, k.no);
+  return fazla.length;
 }
 
 function ayar_(kitap, ad) {

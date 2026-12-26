@@ -44,6 +44,15 @@ textarea { width:100%; height:160px; font:13px monospace }
     <p>Yeni eğitmenler anlatacağı konuları yazmadan başvuramaz. Önceki eğitmenler içeriğini başvuru kodlarıyla odadan ekler. İsterseniz <b>Eğitmenler</b> sekmesindeki <b>Eğitim içeriği</b> sütununa siz de yazabilirsiniz.</p>
     <p>Kodunu kaybeden kişinin kodunu <b>Katılımcılar</b> veya <b>Eğitmenler</b> sekmesindeki <b>Başvuru kodu</b> sütununda bulabilirsiniz. Kodu yalnızca kayıtlı e-posta adresine gönderin.</p>
   </section>
+  <section id="sifirla">
+    <h3>Bütün başvuruları sıfırlayın veya geri getirin</h3>
+    <p>Kodu yapıştırıp kaydettikten sonra tabloyu kapatıp yeniden açın. <b>Ayarlar</b> sekmesine iki kutu eklenir. Kutular telefondaki Google E-Tablolar uygulamasında da çalışır.</p>
+    <ul>
+      <li><b>Başvuruları sıfırla:</b> Bütün eğitmen ve katılımcı başvuruları önce <b>Yedek</b> ile başlayan sekmelere kopyalanır, sonra silinir. Odalar ve ayarlar değişmez.</li>
+      <li><b>Başvuruları geri getir:</b> Son sıfırlamada silinen başvurular geri gelir. Sıfırlamadan sonra gelen başvurular da kalır. Aynı kişi iki kez başvurduysa ilk başvurusu kalır, diğeri <b>Silinen başvurular</b> sekmesine taşınır.</li>
+    </ul>
+    <p>İşlem bitince kutu kendiliğinden boşalır ve sonuç yanındaki hücreye yazılır. Geri getirebilmek için <b>Yedek</b> sekmelerini silmeyin, adlarını değiştirmeyin.</p>
+  </section>
   <details><summary>İlk kez kurulum yapıyorum</summary>
   <ol>
     <li>Yeni projede <b>Kod.gs</b> veya <b>Code.gs</b> dosyasını açın. Örnek <b>myFunction</b> kodunu seçip yerine kopyaladığınız kodu yapıştırın. Mac’te ⌘ A ve ardından ⌘ V kullanın.</li>
@@ -59,7 +68,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=19", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=20", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

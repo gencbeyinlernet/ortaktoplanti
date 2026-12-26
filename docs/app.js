@@ -383,10 +383,12 @@ function updateCard(room) {
   const card = cards.get(room.id);
   if (!card) return;
   renderCapacity(card.querySelector(".cardStats"), room);
-  const badge = card.querySelector(".open");
+  const badge = card.querySelector(".badge");
   const applied = room.hasCodes && codes[room.id];
-  badge.hidden = !room.open && !applied;
+  badge.hidden = room.open === undefined && !applied;
+  badge.classList.toggle("open", Boolean(room.open || applied));
   if (applied) badge.textContent = "Başvurunuz var";
+  else if (!room.open) badge.textContent = "Başvuru kapalı";
   else if (isFull(room) && room.waitlist) badge.textContent = "Yedek başvuru";
   else badge.textContent = isFull(room) || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
@@ -457,17 +459,14 @@ function createCard(room) {
   setArt(cover, room.art);
   const stats = node("div");
   stats.className = "cardStats";
-  const actions = node("div");
-  actions.className = "cardAction";
-  const button = node("button", "Odayı incele ");
+  // Düğme bütün kartı kaplar.
+  const button = node("button");
   button.setAttribute("aria-label", "Odayı incele – " + room.title);
-  button.append(node("span", "→"));
   button.onclick = () => openRoom(room);
   card.onpointerenter = button.onfocus = () => playCover(cover, room.art);
   const badge = node("span");
-  badge.className = "open";
-  actions.append(button, badge);
-  card.append(cover, node("small", room.category), node("h3", room.title), stats, actions);
+  badge.className = "badge";
+  card.append(cover, node("small", room.category), node("h3", room.title), stats, badge, button);
   updateCard(room);
   cardObserver.observe(card);
   return card;
