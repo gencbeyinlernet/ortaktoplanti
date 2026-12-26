@@ -2,7 +2,9 @@ const $ = selector => document.querySelector(selector);
 const live = Boolean(settings.scriptUrl || (settings.url && settings.key));
 const dialog = $("#room");
 const form = $("#application");
-let rooms = catalog;
+// Kartlar, konu seçilse de seçilmese de Türkçe alfabeye göre dizilir.
+const alphabetical = list => [...list].sort((a, b) => a.title.localeCompare(b.title, "tr"));
+let rooms = alphabetical(catalog);
 let selectedCategory = "Tümü";
 let currentRoom;
 let loadError = "";
@@ -478,7 +480,7 @@ async function loadRooms() {
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
     updateCountdown();
     const byId = new Map(active.map(item => [item.id, item]));
-    const merged = catalog.map(item => {
+    let merged = catalog.map(item => {
       const match = byId.get(item.id);
       if (!match) return {...item, open: false};
       byId.delete(item.id);
@@ -488,6 +490,7 @@ async function loadRooms() {
     for (const item of byId.values()) {
       merged.push({ ...item, category: "Teknoloji", open: item.open !== false && !expired(), art: 2 });
     }
+    merged = alphabetical(merged);
     lastUpdate = new Date();
     const sameCatalog = rooms.length === merged.length && rooms.every((room, i) =>
       room.id === merged[i].id && room.title === merged[i].title && room.open === merged[i].open);
