@@ -119,5 +119,10 @@ const catalog = [
     id: "ot-github", category: "Yazılım", art: 23,
     title: "GitHub Kullanım Rehberi",
     description: "İlk deponuzu oluşturun, değişikliklerinizi kaydedin ve bir dal üzerinde çalışın. Kod incelemesi için birleştirme isteği açmayı deneyin."
+  },
+  {
+    id: "ot-arduino", category: "Teknoloji", art: 24,
+    title: "Arduino ile Ortaokul Yarışmalarına Proje Hazırlama",
+    description: "Akıllı sulama, engel algılayan baston ve çizgi izleyen robot gibi proje fikirlerini inceleyin. Birini Arduino ile devreye dönüştürüp yarışma sunumuna hazırlayın."
   }
 ];

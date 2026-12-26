@@ -15,7 +15,7 @@
     #message { color: #166558; font-weight: 700 }
     a { text-decoration: underline }
   </style>
-  <script src="rooms.js"></script>
+  <script src="rooms.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -24,7 +24,13 @@
     <p>Bu işlem için Google E-Tablolar’da oluşturduğunuz <b>Ortak Teknoloji Eğitim Başvuruları</b> dosyasını açın.</p>
     <button class="primary" id="copy"></button>
     <p id="message" role="status"></p>
-    <ol>
+    <ol id="single" hidden>
+      <li>Tabloda <b>Odalar</b> sekmesini açın.</li>
+      <li><b>A</b> sütununda son dersin altındaki ilk boş hücreye dokunun ve yapıştırın.</li>
+      <li><b>D</b> sütunundaki <b>Açık</b> kutusunu işaretleyin. Kutu işaretlenince başvurular açılır.</li>
+      <li>Her şey tek hücreye yapıştıysa o hücreyi silin. <b>A</b> sütununa <b class="id"></b>, <b>B</b> sütununa <b class="title"></b> yazın ve <b>D</b> kutusunu işaretleyin.</li>
+    </ol>
+    <ol id="all">
       <li><b>Odalar</b> sekmesinde örnek derslerin yanındaki <b>Açık</b> kutularını boş bırakın.</li>
       <li>İlk üç örnek dersin altındaki <b>A5</b> hücresine bir kez tıklayın. Kendi derslerinizi de eklediyseniz A sütununda son dersin altındaki ilk boş hücreyi seçin.</li>
       <li>Mac’te <b>⌘ V</b>, Windows’ta <b>Ctrl V</b> ile listeyi bir kez yapıştırın. Her oda kodu tabloda yalnızca bir kez yer almalı.</li>
@@ -40,12 +46,23 @@
     const button = document.querySelector("#copy");
     const message = document.querySelector("#message");
     const list = document.querySelector("textarea");
-    list.value = catalog.map(room => [room.id, room.title, "", "TRUE"].join("\t")).join("\n");
-    button.textContent = catalog.length + " odayı kopyala";
+    // odalar.html?oda=ot-arduino yalnızca o eğitimin satırını verir.
+    const single = catalog.find(room => room.id === new URLSearchParams(location.search).get("oda"));
+    const selected = single ? [single] : catalog;
+    list.value = selected.map(room => [room.id, room.title, "", "TRUE"].join("\t")).join("\n");
+    button.textContent = single ? "Bu eğitimi kopyala" : catalog.length + " odayı kopyala";
+    if (single) {
+      document.querySelector("h1").textContent = "Yeni eğitimi başvuruya açın";
+      document.querySelector("#all").hidden = true;
+      const steps = document.querySelector("#single");
+      steps.hidden = false;
+      steps.querySelector(".id").textContent = single.id;
+      steps.querySelector(".title").textContent = single.title;
+    }
     button.onclick = async () => {
       try {
         await navigator.clipboard.writeText(list.value);
-        message.textContent = "Liste kopyalandı. Şimdi Odalar sekmesine geçin.";
+        message.textContent = (single ? "“" + single.title + "” kopyalandı." : "Liste kopyalandı.") + " Şimdi Odalar sekmesine geçin.";
       } catch {
         document.querySelector("details").open = true;
         list.focus();
