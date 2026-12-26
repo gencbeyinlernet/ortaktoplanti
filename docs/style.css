@@ -393,8 +393,8 @@ input, select, textarea {
   font-display: block;
 }
 i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
-.toolbar .popularButton {
-  margin-left: auto;
+.toolbar .popularButton { margin-left: auto }
+.toolbar .popularButton, #checkButton {
   margin-right: 14px;
   display: flex;
   align-items: center;
@@ -404,7 +404,7 @@ i[aria-hidden] { font: normal 1.25rem/1 Tabler; flex: none }
   font-size: .9rem;
   min-height: 44px;
 }
-.toolbar .popularButton:hover { text-decoration: underline }
+.toolbar .popularButton:hover, #checkButton:hover { text-decoration: underline }
 .cardStats { margin: auto 20px 17px }
 .capacity { font-size: .8rem; font-variant-numeric: tabular-nums; width: 100% }
 .counts, .limits, .counts span { display: flex; align-items: center; gap: 4px }
@@ -439,6 +439,7 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #popular { width: min(94vw,610px) }
 #popular small { display: block; margin-right: 30px }
 #rankBy { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin: 18px 0 12px }
+#rankBy:has([data-key=topTeachers]:not([hidden])) { grid-template-columns: repeat(4,1fr) }
 #rankBy button { border-radius: 12px; background: #edf3f3; color: #25495b; font-size: .8rem; font-weight: 700; padding: 9px 3px }
 #rankBy button:hover { background: #dbeceb }
 #rankBy button[aria-pressed=true] { background: #10645d; color: white }
@@ -471,6 +472,16 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #teacherList img { width: 48px; height: 48px; background: #edf3f3 }
 #teacherList em { color: var(--muted); margin-top: 2px }
 #teacherList i { margin-left: auto; color: #10645d }
+#topList { padding: 0; margin: 12px 0 0; list-style: none }
+#topList button { width: 100%; display: grid; grid-template-columns: 68px 1fr auto; align-items: center; gap: 13px; padding: 12px 0; border-top: 1px solid var(--line); text-align: left; font-size: .86rem; font-weight: 600; color: var(--muted) }
+#topList button:hover { color: #186b70 }
+#topList .cover { aspect-ratio: 1.16; border-radius: 10px }
+#topList em { display: block; margin-top: 3px; font: 750 1rem/1.35 Manrope,sans-serif; color: var(--ink); overflow-wrap: anywhere }
+#topList i { color: #10645d }
+#lookup small { display: block; margin-right: 30px }
+#lookupResult { color: var(--ink); font-weight: 650 }
+#lookupFound { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line) }
+#lookupRoom { margin-top: 4px; font-size: 1.2rem; overflow-wrap: anywhere }
 #popular #rankStatus { font-size: .8rem; color: var(--muted) }
 #room {
   width: min(94vw, 928px);
@@ -619,12 +630,12 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 .upload span span { display: block; font-size: .76rem; font-weight: 550; color: var(--muted) }
 #room .privacy { display: flex; gap: 8px; margin: 18px 0 0; font-size: .78rem; line-height: 1.5 }
 .privacy i { font-size: 1rem; margin-top: 2px; color: #176964 }
-#submit, #start, #openCode, #find, #join, #edit, #confirmYes { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
+#submit, #start, #openCode, #lookupCheck, #join, #edit, #confirmYes { width: 100%; font-size: .98rem; height: 52px; gap: 10px; border-radius: 12px }
 #submit span, dialog .passive span { font: inherit }
 .registration h3:focus { outline: none }
 .textButton { color: #126762; font-size: .87rem; font-weight: 700; padding: 10px 0; text-decoration: underline; text-underline-offset: 4px }
 .textButton:hover { color: #08403d }
-#rules .textButton, #codeForm .textButton, #findForm .textButton, #application .textButton { display: block; margin: 8px auto 0 }
+#rules .textButton, #codeForm .textButton, #application .textButton { display: block; margin: 8px auto 0 }
 #rules ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 14px }
 #rules li, #linkBox { display: flex; gap: 14px; align-items: flex-start }
 #rules li > i, #linkBox > i {
@@ -654,14 +665,15 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 .notice strong { display: block }
 #fields .notice { margin: 18px 0 0 }
 .danger, .danger:hover { color: #a3331d }
-#cancel { flex: 1 0 100%; margin-top: 10px; padding: 13px; border: 1px solid #d9a094; border-radius: 12px; text-decoration: none }
-#cancel:hover { background: #fdf1ee }
+#lookupDelete { width: 100% }
+#cancel, #lookupDelete { flex: 1 0 100%; margin-top: 10px; padding: 13px; border: 1px solid #d9a094; border-radius: 12px; text-decoration: none }
+#cancel:hover, #lookupDelete:hover { background: #fdf1ee }
 .deleteBox { margin-top: 12px; padding: 18px; background: #fdf1ee; border: 1px solid #e6b8ad; border-radius: 14px }
-#room .deleteBox p { margin: 6px 0 14px; font-size: .87rem; line-height: 1.5 }
+#room .deleteBox p, #lookup .deleteBox p { margin: 6px 0 14px; font-size: .87rem; line-height: 1.5 }
 #room .deleteBox #cancelResult { margin: 0; color: #993e29; font-weight: 650 }
-#cancelTitle:focus, #findFound:focus { outline: none }
-#cancelYes, #findYes { width: 100%; height: 52px; border-radius: 12px; background: #a3331d; color: #fff }
-#cancelNo, #findNo { display: block; margin: 6px auto 0 }
+#cancelTitle:focus, #lookupRoom:focus, #lookupConfirmTitle:focus { outline: none }
+#cancelYes, #lookupYes { width: 100%; height: 52px; border-radius: 12px; background: #a3331d; color: #fff }
+#cancelNo, #lookupNo { display: block; margin: 6px auto 0 }
 #mine dl { margin: 18px 0 12px }
 #mine dl > div { display: flex; justify-content: space-between; gap: 16px; align-items: center; min-height: 44px; border-bottom: 1px solid var(--line); font-size: .9rem }
 #mine dt { flex: none; color: var(--muted) }
@@ -669,10 +681,10 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 #mineCode { font: 700 .93rem/1.4 ui-monospace,Menlo,Consolas,monospace; white-space: nowrap }
 #edit { margin-top: 18px }
 .mineActions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px }
-#codeForm label, #findForm label { margin-top: 18px }
+#codeForm label { margin-top: 18px }
 #code { text-transform: uppercase }
 #code::placeholder { text-transform: none }
-#codeResult, #findResult { color: #993e29; font-weight: 650; font-size: .87rem; margin: 10px 0 }
+#codeResult { color: #993e29; font-weight: 650; font-size: .87rem; margin: 10px 0 }
 #result { color: #993e29; font-weight: 650; font-size: .87rem }
 #pending { padding: 18px; background: var(--paper); border-radius: 12px; margin-top: 18px; font-size: .9rem }
 #successMark { width: 64px; height: 64px; font-size: 2rem; margin-bottom: 20px }
@@ -798,10 +810,11 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .toolbar { flex-wrap: wrap; gap: 8px }
   .toolbar h2 { font-size: clamp(1.25rem,5.9vw,1.9rem); gap: 6px }
   #count { padding: 0 7px; font-size: .76rem }
-  .toolbar .popularButton { font-size: .8rem; margin-right: 0; gap: 3px }
-  .toolbar .popularButton i { font-size: 1rem }
+  .toolbar .popularButton, #checkButton { font-size: .8rem; margin-right: 0; gap: 3px }
+  .toolbar .popularButton i, #checkButton i { font-size: 1rem }
   nav > a:first-child span, #calendarButton span { display: none }
   .toolbar .search { margin: 0 }
+  #rankBy:has([data-key=topTeachers]:not([hidden])) { grid-template-columns: 1fr 1fr }
   #rankBy button { font-size: .7rem }
   #rankBy strong { font-size: 1.12rem }
   #ranking button { grid-template-columns: 24px 44px 1fr auto; gap: 8px; font-size: .8rem }

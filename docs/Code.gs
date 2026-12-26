@@ -330,15 +330,16 @@ function siraliKatilimcilar_(sayfa, odaKodu, paylasildi, sure, kilitle) {
 }
 
 // Kartlar için yalnızca oda kodu sütununu oku.
-function basvuruSayilari_(sayfa) {
-  const sayilar = new Map();
+function odayaGore_(sayfa, sutun) {
+  const gruplar = new Map();
   const n = sayfa.getLastRow() - 1;
-  if (n > 0) {
-    for (const [id] of sayfa.getRange(2, 2, n, 1).getDisplayValues()) {
-      if (id) sayilar.set(id, (sayilar.get(id) || 0) + 1);
-    }
+  // Fotoğraf sütunu okunmaz, liste hızlı kalır.
+  for (const satir of n > 0 ? sayfa.getRange(2, 1, n, sutun).getDisplayValues() : []) {
+    if (!satir[1]) continue;
+    if (!gruplar.has(satir[1])) gruplar.set(satir[1], []);
+    gruplar.get(satir[1]).push(satir);
   }
-  return sayilar;
+  return gruplar;
 }
 
 function odalar_(kitap, son) {
@@ -423,7 +424,7 @@ function islem_(istek, kilitle) {
   }
 
   if (istek.action === 'find_application' || istek.action === 'delete_application') {
-    return kodsuzSilme_(kitap, odalar, istek, kilitle);
+    return postaylaKontrol_(kitap, odalar, istek, kilitle);
   }
 
   const oda = odalar.find(o => o.id === istek.rid);
@@ -478,17 +479,16 @@ function islem_(istek, kilitle) {
   return {data: {code: kod}};
 }
 
-// Kodu olmayan kişi başvurusunu ad soyad ve kayıtlı e-postasıyla bulup siler.
+// Kişi kayıtlı e-postasıyla hangi odaya başvurduğunu görür ve başvurusunu siler.
 // Bu yolla kod, bağlantı veya başka bir bilgi verilmez.
-function kodsuzSilme_(kitap, odalar, istek, kilitle) {
-  const ad = sade_(istek.person);
+function postaylaKontrol_(kitap, odalar, istek, kilitle) {
   const posta = metin_(istek.mail, 254).toLowerCase();
-  for (const sekme of ad && posta ? ['Eğitmenler', 'Katılımcılar'] : []) {
+  for (const sekme of posta ? ['Eğitmenler', 'Katılımcılar'] : []) {
     const sayfa = sayfa_(kitap, sekme);
     const satirlar = satirlar_(sayfa);
     for (let i = 0; i < satirlar.length; i++) {
-      const [oda, kisi, mail] = satirlar[i].slice(1);
-      if (mail.trim().toLowerCase() !== posta || sade_(kisi) !== ad) continue;
+      const oda = satirlar[i][1];
+      if (satirlar[i][3].trim().toLowerCase() !== posta) continue;
       const bilgi = odalar.find(o => o.id === oda);
       if (!bilgi) continue;
       const role = sekme === 'Eğitmenler' ? 'teacher' : 'member';
@@ -503,13 +503,7 @@ function kodsuzSilme_(kitap, odalar, istek, kilitle) {
       return basvurum_(kitap, bilgi, {action: 'cancel_application', code: kod}, kilitle);
     }
   }
-  return {code: 'NOT_FOUND', error: 'Bu ad ve e-postayla bir başvuru bulunamadı. Başvururken yazdığınız ad soyadı ve e-postayı girin.'};
-}
-
-// Büyük harf, boşluk ve Türkçe harf farkları aynı adı değiştirmez.
-function sade_(ad) {
-  return String(ad || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ').trim();
+  return {code: 'NOT_FOUND', error: 'Bu e-postayla bir başvuru bulunamadı. Başvururken başka bir e-posta yazmış olabilirsiniz.'};
 }
 
 // Başvuru koduyla yapılan işlemler: görüntüleme, düzenleme, iptal ve katılım onayı.
@@ -603,7 +597,6 @@ function basvurum_(kitap, oda, istek, kilitle) {
     ...ortak, role: 'member', name: kayit[2], mail: kayit[3],
     choice: secili ? kayit[5] : '', teacherName: secili ? kayit[4] : '',
     teacherLeft: Boolean(kayit[5]) && !secili,
-    // Seçimi etkilememesi için yalnızca başvurmuş katılımcıya gösterilir.
     topTeachers: enCokOylanan_(egitmenler, katilimcilar),
     status: durumlar[kayit.durum],
     reserveRank: katilimcilar.filter(r => r.durum === YEDEK).indexOf(kayit) + 1,
@@ -614,8 +607,8 @@ function basvurum_(kitap, oda, istek, kilitle) {
 }
 
 function odaListesi_(kitap, odalar, katalog, son) {
-  const katilim = basvuruSayilari_(sayfa_(kitap, 'Katılımcılar'));
-  const egitim = basvuruSayilari_(sayfa_(kitap, 'Eğitmenler'));
+  const katilim = odayaGore_(sayfa_(kitap, 'Katılımcılar'), 6);
+  const egitim = odayaGore_(sayfa_(kitap, 'Eğitmenler'), 3);
   // Başvuru almış odalar kapandıktan sonra da adı ve tarihiyle listelenir.
   const liste = odalar.filter(o => o.open || katilim.has(o.id) || egitim.has(o.id))
     .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open}));
@@ -633,11 +626,12 @@ function odaListesi_(kitap, odalar, katalog, son) {
     hasCodes: true, // Site, başvuru kodunu, düzenlemeyi ve toplu eğitmen listesini buna göre kullanır.
     waitlist: true, // Site, 100 kişiden sonra yedek başvuru almayı buna göre açar.
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
-    deleteByMail: true, // Site, kodsuz silmeyi buna göre gösterir.
+    checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
     confirmHours,
     deadline: son ? son.toISOString() : null,
-    memberCount: katilim.get(oda.id) || 0,
-    teacherCount: egitim.get(oda.id) || 0
+    memberCount: (katilim.get(oda.id) || []).length,
+    teacherCount: (egitim.get(oda.id) || []).length,
+    topTeachers: enCokOylanan_(egitim.get(oda.id) || [], katilim.get(oda.id) || [])
   }))};
 }
 

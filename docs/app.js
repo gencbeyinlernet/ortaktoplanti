@@ -133,15 +133,23 @@ function renderRanking() {
     const key = button.dataset.key;
     button.setAttribute("aria-pressed", key === rankBy);
     // Eğitmenler yüklendiyse başvuru yerine kişi sayısını göster.
-    const count = key === "teacherCount" && !missingTeachers().length
-      ? teacherPeople().length : known.reduce((sum, room) => sum + rankValue(room, key), 0);
+    const count = key === "topTeachers" ? votedRooms().length
+      : key === "teacherCount" && !missingTeachers().length ? teacherPeople().length : known.reduce((sum, room) => sum + rankValue(room, key), 0);
     button.querySelector("strong").textContent = known.length ? count : "–";
   }
+  // Eski betik oylanan eğitmenleri göndermez.
+  $("#rankBy [data-key=topTeachers]").hidden = !rooms.some(room => room.topTeachers);
   const teacherView = rankBy === "teacherCount";
-  $("#popularKind").textContent = teacherView ? "Eğitmen listesi" : "Başvuru sıralaması";
-  $("#popularTitle").textContent = teacherView ? "Eğitmenler" : "En Popüler 10 Eğitim";
-  ranking.hidden = teacherView;
+  const votedView = rankBy === "topTeachers";
+  $("#popularKind").textContent = teacherView ? "Eğitmen listesi" : votedView ? "Katılımcıların tercihi" : "Başvuru sıralaması";
+  $("#popularTitle").textContent = teacherView ? "Eğitmenler" : votedView ? "En Çok Oylanan Eğitmenler" : "En Popüler 10 Eğitim";
+  ranking.hidden = teacherView || votedView;
   $("#teacherList").hidden = !teacherView;
+  $("#topList").hidden = $("#topNote").hidden = !votedView;
+  if (votedView) {
+    renderVoted();
+    return;
+  }
   if (teacherView) {
     renderTeachers();
     return;
@@ -300,6 +308,38 @@ $("#rankRetry").onclick = async () => {
   }
   renderRanking();
 };
+
+const votedRooms = () => rooms.filter(room => room.topTeachers?.length);
+
+// Odalar ada göre sıralanır, hiçbir eğitmen diğer odalardakilerin önüne geçmez.
+function renderVoted() {
+  const voted = votedRooms();
+  $("#rankRetry").hidden = !loadError;
+  $("#rankStatus").textContent = loadError ? "Güncelleme başarısız. Son alınan sonuçlar gösteriliyor."
+    : voted.length ? "Odalar ada göre sıralı. Açmak için odaya dokunun."
+      : "Henüz sonuç yok. Bir odada en az iki eğitmen ve üç oy olunca sonuç burada görünür.";
+  const list = $("#topList");
+  const focused = list.querySelector("button:focus")?.dataset.id;
+  list.replaceChildren(...voted.map(room => {
+    const item = node("li");
+    const button = node("button");
+    const thumbnail = node("span");
+    thumbnail.className = "cover";
+    setArt(thumbnail, room.art);
+    const caption = node("span", room.title);
+    caption.append(node("em", room.topTeachers.join(", ") + (room.topTeachers.length > 1 ? " (eşit oy)" : "")));
+    button.append(thumbnail, caption, node("i", "\uEA1F"));
+    button.lastChild.setAttribute("aria-hidden", "true");
+    button.dataset.id = room.id;
+    button.onclick = () => {
+      popular.close();
+      openRoom(room);
+    };
+    item.append(button);
+    return item;
+  }));
+  if (focused) list.querySelector('[data-id="' + CSS.escape(focused) + '"]')?.focus({preventScroll: true});
+}
 
 async function openRanking() {
   popular.showModal();
@@ -479,6 +519,7 @@ async function loadRooms() {
     const sent = active.find(room => room.deadline !== undefined);
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
     updateCountdown();
+    $("#checkButton").hidden = !active.some(room => room.checkByMail);
     const byId = new Map(active.map(item => [item.id, item]));
     let merged = catalog.map(item => {
       const match = byId.get(item.id);
@@ -650,7 +691,7 @@ $("#photo").onchange = () => {
 // Sağ bölümde aynı anda tek ekran görünür.
 function showPanel(session, name, focus) {
   session.panel = name;
-  for (const id of ["outcome", "rules", "application", "codeForm", "findForm", "mine"]) $("#" + id).hidden = id !== name;
+  for (const id of ["outcome", "rules", "application", "codeForm", "mine"]) $("#" + id).hidden = id !== name;
   if (!focus) return;
   $("#" + name + " h3").focus({preventScroll: true});
   $(".registration").scrollIntoView({block: "nearest"});
@@ -893,11 +934,7 @@ $("#cancelYes").onclick = async () => {
   if (currentRoom !== session) return;
   $("#cancelResult").textContent = message;
   if (message) return;
-  showDeleted(session, room);
-};
-
-function showDeleted(session, room) {
-  renderCapacity($("#roomCapacity"), session.room);
+  renderCapacity($("#roomCapacity"), room);
   $("#roster").hidden = true;
   $("#successMark").hidden = $("#linkSoon").hidden = $("#retry").hidden = true;
   $("#state").textContent = "Başvurunuz silindi.";
@@ -906,99 +943,114 @@ function showDeleted(session, room) {
   $("#nextStep").hidden = $("#done").hidden = false;
   showPanel(session, "outcome");
   $("#done").focus({preventScroll: true});
-}
+};
 
-// Kodu olmayan kişi ad soyad ve kayıtlı e-postasıyla başvurusunu bulup siler.
+// Kişi kayıtlı e-postasıyla hangi odaya başvurduğunu görür ve isterse başvurusunu siler.
+const lookup = $("#lookup");
 let found = null;
 
 function clearFound(message = "") {
   found = null;
-  $("#findBox").hidden = true;
-  $("#findResult").textContent = message;
+  $("#lookupFound").hidden = true;
+  $("#lookupResult").textContent = message;
 }
 
-for (const button of document.querySelectorAll(".findOld")) {
-  button.onclick = () => {
-    const session = currentRoom;
-    session.back = session.panel;
-    clearFound();
-    if (session.panel === "application") {
-      $("#findName").value = $("#fullname").value;
-      $("#findMail").value = $("#email").value;
-    }
-    showPanel(session, "findForm", true);
-  };
+function openLookup(mail = "") {
+  clearFound();
+  $("#lookupMail").value = mail;
+  lookup.showModal();
+  $("#lookupMail").focus();
+  if (mail) $("#lookupForm").requestSubmit();
 }
-$("#findBack").onclick = () => showPanel(currentRoom, currentRoom.back, true);
-$("#findNo").onclick = () => {
-  clearFound("Başvurunuz silinmedi.");
-  $("#find").focus();
-};
-$("#findName").oninput = $("#findMail").oninput = () => clearFound();
 
-$("#findForm").onsubmit = async event => {
+function askDelete(asking) {
+  $("#lookupDelete").hidden = asking;
+  $("#lookupConfirm").hidden = !asking;
+}
+
+$("#checkButton").onclick = () => openLookup();
+for (const button of document.querySelectorAll(".findOld")) button.onclick = () => openLookup();
+$("#findDuplicate").onclick = () => openLookup($("#email").value.trim());
+$("#lookupMail").oninput = () => clearFound();
+
+$("#lookupForm").onsubmit = async event => {
   event.preventDefault();
-  const session = currentRoom;
-  if (session.submitting) return;
-  session.submitting = $("#find").disabled = true;
-  clearFound("Başvurunuz aranıyor…");
-  const person = $("#findName").value.trim();
-  const mail = $("#findMail").value.trim();
+  const button = $("#lookupCheck");
+  if (button.disabled) return;
+  button.disabled = true;
+  clearFound("Kontrol ediliyor…");
+  const mail = $("#lookupMail").value.trim();
   let message = "";
   let result;
   try {
-    result = await rpc("find_application", {person, mail});
+    result = await rpc("find_application", {mail});
   } catch (error) {
     message = error.message;
   }
-  session.submitting = $("#find").disabled = false;
-  if (currentRoom !== session || person !== $("#findName").value.trim() || mail !== $("#findMail").value.trim()) return;
-  $("#findResult").textContent = message;
+  button.disabled = false;
+  if (!lookup.open || mail !== $("#lookupMail").value.trim()) return;
+  $("#lookupResult").textContent = message;
   if (!result) return;
-  found = {person, mail, ...result};
+  found = {mail, ...result};
   const teacher = found.role === "teacher";
-  $("#findFound").textContent = "“" + found.title + "” odasındaki " + (teacher ? "eğitmen" : "katılımcı") + " başvurunuz silinsin mi?";
-  $("#findHint").textContent = (teacher ? "Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir. "
-    : "Sıranızı kaybedersiniz. ") + "Silinen kayıt, yanlışlık olursa geri alınabilsin diye yalnızca organizatörün tablosunda saklanır.";
-  $("#findBox").hidden = false;
-  $("#findFound").focus({preventScroll: true});
-  $("#findBox").scrollIntoView({block: "nearest"});
+  $("#lookupRole").textContent = (teacher ? "Eğitmen" : "Katılımcı") + " olarak başvurdunuz";
+  $("#lookupRoom").textContent = found.title;
+  $("#lookupHint").textContent = teacher ? "Adınız, fotoğrafınız ve eğitim içeriğiniz odadan kaldırılır. Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir."
+    : "Sıranızı kaybedersiniz. Yeniden başvurursanız listenin sonuna eklenirsiniz.";
+  askDelete(false);
+  $("#lookupFound").hidden = false;
+  $("#lookupRoom").focus({preventScroll: true});
+  $("#lookupFound").scrollIntoView({block: "nearest"});
 };
-
-$("#findYes").onclick = async () => {
-  const session = currentRoom;
-  if (session.submitting || !found) return;
-  const {person, mail, rid, role} = found;
-  const buttons = [$("#findYes"), $("#findNo"), $("#find"), $("#findBack")];
-  session.submitting = true;
-  for (const button of buttons) button.disabled = true;
-  $("#findResult").textContent = "Başvurunuz siliniyor…";
+$("#lookupDelete").onclick = () => {
+  askDelete(true);
+  $("#lookupConfirmTitle").focus({preventScroll: true});
+  $("#lookupConfirm").scrollIntoView({block: "nearest"});
+};
+$("#lookupNo").onclick = () => {
+  askDelete(false);
+  $("#lookupDelete").focus();
+};
+$("#lookupYes").onclick = async () => {
+  if (!found) return;
+  const {mail, rid, role} = found;
+  const controls = [$("#lookupYes"), $("#lookupNo"), $("#lookupCheck"), $("#lookupMail")];
+  for (const control of controls) control.disabled = true;
+  $("#lookupResult").textContent = "Başvurunuz siliniyor…";
   let message = "";
-  const room = rooms.find(item => item.id === rid) || session.room;
+  const room = rooms.find(item => item.id === rid);
   try {
-    const counts = await rpc("delete_application", {person, mail, rid, role});
-    Object.assign(room, counts);
-    if (role === "teacher") room.teachers = undefined;
-    // Bu cihazda aynı başvurunun kodu varsa kaldır.
-    const code = codes[rid];
-    if (code && await readApplication(room, code).catch(() => true) === null) saveCode(rid);
-    updateCard(room);
-    renderRanking();
+    const counts = await rpc("delete_application", {mail, rid, role}).catch(error => {
+      // Yanıtı yolda kaybolan ilk istek başvuruyu silmiş olabilir.
+      if (error.code !== "NOT_FOUND") throw error;
+    });
+    if (room) {
+      Object.assign(room, counts);
+      if (role === "teacher") room.teachers = undefined;
+      // Bu cihazda aynı başvurunun kodu varsa kaldır.
+      const code = codes[rid];
+      if (code && await readApplication(room, code).catch(() => true) === null) saveCode(rid);
+      updateCard(room);
+    }
   } catch (error) {
     message = error.message;
   }
-  session.submitting = false;
-  for (const button of buttons) button.disabled = false;
-  if (currentRoom !== session) return;
-  clearFound(message);
-  if (message) return;
-  $("#findForm").reset();
-  if (session.back !== "application") return showDeleted(session, room);
-  // Yeni başvurusunu yazarken eski kaydını silen kişi kaldığı yerden devam eder.
-  renderCapacity($("#roomCapacity"), session.room);
-  $("#findDuplicate").hidden = true;
-  $("#result").textContent = "Önceki başvurunuz silindi. Şimdi bu odaya başvurabilirsiniz.";
-  showPanel(session, "application", true);
+  for (const control of controls) control.disabled = false;
+  if (message) {
+    $("#lookupResult").textContent = message;
+    return;
+  }
+  $("#lookupForm").reset();
+  clearFound("Başvurunuz silindi. Başvurular açıkken istediğiniz eğitime yeniden başvurabilirsiniz.");
+  if (!dialog.open) return;
+  if (currentRoom.panel === "application") {
+    // Yeni başvurusunu yazarken eskisini silen kişi kaldığı yerden devam eder.
+    $("#findDuplicate").hidden = true;
+    $("#result").textContent = "Önceki başvurunuz silindi. Şimdi bu odaya başvurabilirsiniz.";
+    renderCapacity($("#roomCapacity"), currentRoom.room);
+  } else if (currentRoom.room.id === rid) {
+    openRoom(currentRoom.room);
+  }
 };
 
 async function openRoom(room, submittedRole) {
@@ -1028,7 +1080,7 @@ async function openRoom(room, submittedRole) {
   $("#contentResult").textContent = "";
   $("#cancelBox").hidden = true;
   if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
-  for (const button of document.querySelectorAll(".findOld")) button.hidden = true;
+  for (const button of document.querySelectorAll(".findOld")) button.hidden = !room.checkByMail;
   $("#retry").hidden = true;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -1044,7 +1096,7 @@ async function openRoom(room, submittedRole) {
     return;
   }
   session.room = active;
-  for (const button of document.querySelectorAll("#rules .findOld, #codeForm .findOld")) button.hidden = !active.deleteByMail;
+  for (const button of document.querySelectorAll(".findOld")) button.hidden = !active.checkByMail;
   updateCountdown();
   $("#title").textContent = active.title;
   $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
@@ -1289,7 +1341,7 @@ form.onsubmit = async event => {
       }
     }
     $("#result").textContent = error.message;
-    $("#findDuplicate").hidden = Boolean(editing) || error.code !== "DUPLICATE" || !room.deleteByMail;
+    $("#findDuplicate").hidden = Boolean(editing) || error.code !== "DUPLICATE" || !room.checkByMail;
   }
 };
 
