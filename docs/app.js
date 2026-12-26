@@ -73,6 +73,8 @@ let lastUpdate;
 let refreshing = false;
 const refreshInterval = 30000;
 const hasCounts = room => Number.isInteger(room.memberCount) && Number.isInteger(room.teacherCount);
+// Eski Apps Script sürümü eğitmensiz odada katılımcı kaydetmez.
+const needsTeacher = room => !room.teacherCount && !room.teacherOptional;
 const needsCount = room => room.open && (!hasCounts(room) || room.stale);
 const rankLabels = {total: "başvuru", memberCount: "katılımcı", teacherCount: "eğitmen"};
 let rankBy = "total";
@@ -199,7 +201,7 @@ function updateCard(room) {
   renderCapacity(card.querySelector(".cardStats"), room);
   const badge = card.querySelector(".open");
   badge.hidden = !room.open;
-  badge.textContent = room.memberCount >= capacity || room.teacherCount === 0 ? "Eğitmen alımı" : "Başvuru açık";
+  badge.textContent = room.memberCount >= capacity || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
 
 function readDetail(room) {
@@ -433,15 +435,16 @@ window.addEventListener("pageshow", updateGuide);
 function updateFields() {
   const teacher = form.elements.role.value === "teacher";
   const full = currentRoom.room.memberCount >= capacity;
-  const blocked = !teacher && (full || !currentRoom.room.teacherCount);
+  const noTeacher = !currentRoom.room.teacherCount;
+  const blocked = !teacher && (full || needsTeacher(currentRoom.room));
   $("#teacherFields").hidden = !teacher;
   $("#photo").disabled = !teacher;
-  $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked;
+  $("#teacherChoice").hidden = $("#teacherChoice").disabled = teacher || blocked || noTeacher;
   $("#fields").hidden = $("#submit").disabled = blocked;
-  $("#pending").hidden = !blocked;
-  $("#pending").textContent = full
-    ? "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor."
-    : "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
+  $("#pending").hidden = teacher || !(blocked || noTeacher);
+  if (full) $("#pending").textContent = "100 kişilik katılımcı kontenjanı doldu. Eğitmen başvuruları devam ediyor.";
+  else if (blocked) $("#pending").textContent = "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
+  else $("#pending").textContent = "Bu odada henüz eğitmen yok. Eğitmen seçmeden başvurabilirsiniz.";
   $("#result").textContent = "";
 }
 
@@ -479,10 +482,11 @@ async function openRoom(room, submittedRole) {
   $("#outcome").hidden = false;
   $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = !submittedRole;
   $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
-  if (submittedRole) {
-    $("#nextStep").textContent = submittedRole === "teacher"
-      ? "Eğitmen başvurunuz kaydedildi. Eğitim için seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz."
-      : "Tercihiniz kaydedildi. Eğitim tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
+  if (submittedRole === "teacher") {
+    $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Eğitim için seçilirseniz tarihi katılımcılarla birlikte belirleyeceksiniz.";
+  } else if (submittedRole) {
+    $("#nextStep").textContent = (room.teacherCount ? "Tercihiniz kaydedildi. Eğitim" : "Katılımcı kaydınız yapıldı. Eğitmeni ve eğitim") +
+      " tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
   }
   $("#retry").hidden = true;
   form.hidden = true;
@@ -599,7 +603,7 @@ form.onsubmit = async event => {
     person: $("#fullname").value.trim(),
     mail: $("#email").value.trim(),
     course_name: teacher ? room.title : null,
-    choice: teacher ? null : $("#options input:checked").value,
+    choice: teacher ? null : $("#options input:checked")?.value ?? "",
     picture: null
   };
   session.submitting = true;
@@ -628,6 +632,16 @@ form.onsubmit = async event => {
       renderCapacity($("#roomCapacity"), room);
       updateFields();
       return;
+    }
+    if (error.code === "CHOOSE_TEACHER") {
+      // Form açıkken eğitmen listesi değişti. Yazılanları koruyup listeyi yenile.
+      const detail = await readDetail(room).catch(() => null);
+      if (currentRoom !== session) return;
+      if (detail) {
+        renderCapacity($("#roomCapacity"), room);
+        showMembers(detail, room.title);
+        updateFields();
+      }
     }
     $("#result").textContent = error.message;
   }

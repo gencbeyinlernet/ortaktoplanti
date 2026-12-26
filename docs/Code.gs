@@ -105,6 +105,7 @@ function islem_(istek) {
     }
     return {data: odalar.map(oda => ({
       ...oda,
+      teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
       memberCount: katilim.get(oda.id) || 0,
       teacherCount: egitim.get(oda.id) || 0
     }))};
@@ -148,9 +149,14 @@ function islem_(istek) {
     if (katilimcilar.length >= KONTENJAN) {
       return {code: 'ROOM_FULL', error: 'Bu odanın katılımcı kontenjanı doldu.'};
     }
-    const secim = egitmenler.find(r => r[0] && r[0] === istek.choice);
-    if (!secim) return {error: 'Bu odadan bir eğitmen seçin.'};
-    katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, secim[2], secim[0]]);
+    // Boş tercih yalnızca odada henüz eğitmen yokken geçerlidir.
+    if (istek.choice === '' && !egitmenler.length) {
+      katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, 'Tercih yok', '']);
+    } else {
+      const secim = egitmenler.find(r => r[0] && r[0] === istek.choice);
+      if (!secim) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
+      katilimciSayfasi.appendRow([new Date(), oda.id, ad, posta, secim[2], secim[0]]);
+    }
   }
   SpreadsheetApp.flush();
   return {data: true};
