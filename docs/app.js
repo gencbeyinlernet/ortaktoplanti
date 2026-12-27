@@ -125,9 +125,10 @@ function renderRanking() {
   const missing = rooms.filter(needsCount);
   const failed = missing.filter(room => room.countFailed);
   const pending = missing.length - failed.length;
-  const leaders = known.filter(room => rankValue(room, rankBy) > 0)
-    .sort((a, b) => rankValue(b, rankBy) - rankValue(a, rankBy) || a.title.localeCompare(b.title, "tr"))
-    .slice(0, 10);
+  // Sayısı bilinmeyen kapalı odalar listenin sonunda yer alır.
+  const order = room => hasCounts(room) ? rankValue(room, rankBy) : -1;
+  const ranked = rooms.filter(room => hasCounts(room) || room.open === false)
+    .sort((a, b) => order(b) - order(a) || a.title.localeCompare(b.title, "tr"));
 
   for (const button of $("#rankBy").children) {
     const key = button.dataset.key;
@@ -142,7 +143,7 @@ function renderRanking() {
   const teacherView = rankBy === "teacherCount";
   const votedView = rankBy === "topTeachers";
   $("#popularKind").textContent = teacherView ? "Eğitmen listesi" : votedView ? "Katılımcıların tercihi" : "Başvuru sıralaması";
-  $("#popularTitle").textContent = teacherView ? "Eğitmenler" : votedView ? "En Çok Oylanan Eğitmenler" : "En Popüler 10 Eğitim";
+  $("#popularTitle").textContent = teacherView ? "Eğitmenler" : votedView ? "En Çok Oylanan Eğitmenler" : "Popüler Eğitimler";
   ranking.hidden = teacherView || votedView;
   $("#teacherList").hidden = !teacherView;
   $("#topList").hidden = $("#topNote").hidden = !votedView;
@@ -167,13 +168,12 @@ function renderRanking() {
     const warning = failed.length ? " " + failed.length + " oda yanıt vermedi." : "";
     status.textContent = "Geçici sıralama · " + progress + warning + (pending ? " Sayım sürüyor…" : "");
   } else if (!known.length) status.textContent = "Başvuruya açık oda bulunamadı.";
-  else if (!leaders.length) status.textContent = "Henüz bu kategoride başvuru yok.";
   else status.textContent = (legacyCounts ? "Açık odalar · " : "") +
     lastUpdate.toLocaleTimeString("tr-TR") + " · 30 saniyede bir yenilenir";
 
   const focused = ranking.querySelector("button:focus")?.dataset.id;
   ranking.replaceChildren();
-  for (const room of leaders) {
+  for (const room of ranked) {
     const item = node("li");
     const button = node("button");
     const thumbnail = node("span");
@@ -182,9 +182,9 @@ function renderRanking() {
     const content = node("span", room.title);
     const remaining = Math.max(0, capacity - room.memberCount);
     const availability = remaining ? remaining + " yer kaldı" : room.waitlist ? "Yedek liste açık" : "Kontenjan doldu";
-    content.append(node("em", memberText(room) + " · " + room.teacherCount + " eğitmen"),
-      node("em", room.open ? availability : "Başvuru kapalı"));
-    const total = node("strong", rankValue(room, rankBy));
+    if (hasCounts(room)) content.append(node("em", memberText(room) + " · " + room.teacherCount + " eğitmen"));
+    content.append(node("em", room.open ? availability : "Başvuru kapalı"));
+    const total = node("strong", hasCounts(room) ? rankValue(room, rankBy) : "–");
     total.append(node("em", rankLabels[rankBy]));
     button.append(thumbnail, content, total);
     button.dataset.id = room.id;
@@ -626,11 +626,6 @@ function showMembers(detail, roomTitle, chosen) {
     options.append(option);
   }
   if (!detail.teachers.length) members.append(node("p", "Henüz eğitmen başvurusu yok."));
-  // Adlar başvuru sırasındadır. İlk 100 kişi asil listededir.
-  const main = detail.names.slice(0, capacity);
-  const waiting = detail.names.slice(capacity);
-  members.append(node("h3", "Katılımcılar (" + main.length + ")"), node("p", main.join(", ")));
-  if (waiting.length) members.append(node("h3", "Yedekler (" + waiting.length + ")"), node("p", waiting.join(", ")));
   $("#roster").hidden = false;
 }
 

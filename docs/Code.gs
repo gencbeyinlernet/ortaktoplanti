@@ -232,14 +232,39 @@ function adVeFoto_(ad, foto) {
 }
 
 // Silinecek satırı "Silinen başvurular" sekmesine yazar. Organizatör gerekirse oradan geri alır.
-function arsivle_(kitap, sekme, satir, kaldigiOda, kaldigiSekme) {
+// Kayıtlar {sekme, satir, oda, kaldigiSekme} olarak gelir ve tek seferde yazılır.
+function arsivle_(kitap, kayitlar) {
   let arsiv = kitap.getSheetByName('Silinen başvurular');
   if (!arsiv) {
     arsiv = kitap.insertSheet('Silinen başvurular');
     arsiv.appendRow(['Silinme zamanı', 'Silindiği sekme', 'Kaldığı oda', 'Kaldığı sekme', 'Silinen satırın hücreleri']);
     arsiv.getRange(1, 1, 1, 5).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
   }
-  arsiv.appendRow([new Date(), sekme, kaldigiOda, kaldigiSekme].concat(satir));
+  const simdi = new Date();
+  const satirlar = kayitlar.map(k => [simdi, k.sekme, k.oda, k.kaldigiSekme].concat(k.satir));
+  const genislik = Math.max(...satirlar.map(satir => satir.length));
+  for (const satir of satirlar) while (satir.length < genislik) satir.push('');
+  const ilk = arsiv.getLastRow() + 1;
+  const eksik = ilk + satirlar.length - 1 - arsiv.getMaxRows();
+  if (eksik > 0) arsiv.insertRowsAfter(arsiv.getMaxRows(), eksik);
+  if (genislik > arsiv.getMaxColumns()) arsiv.insertColumnsAfter(arsiv.getMaxColumns(), genislik - arsiv.getMaxColumns());
+  arsiv.getRange(ilk, 1, satirlar.length, genislik).setValues(satirlar);
+}
+
+// Google betiği süreyle sınırlar. Yüzlerce satır tek tek değil, sona sıralanıp birlikte silinir.
+function satirlariSil_(sayfa, nolar) {
+  if (!nolar.length) return;
+  const n = sayfa.getLastRow() - 1;
+  const sutun = sayfa.getLastColumn() + 1;
+  if (sutun > sayfa.getMaxColumns()) sayfa.insertColumnAfter(sutun - 1);
+  const silinecek = new Set(nolar);
+  const sira = sayfa.getRange(2, sutun, n, 1);
+  sira.setValues(Array.from({length: n}, (_, i) => [silinecek.has(i + 2) ? n + i : i]));
+  sayfa.getRange(2, 1, n, sutun).sort(sutun);
+  sira.clearContent();
+  // Google, başlığın altındaki bütün satırların silinmesine izin vermez.
+  if (sayfa.getMaxRows() - 1 <= nolar.length) sayfa.insertRowAfter(sayfa.getMaxRows());
+  sayfa.deleteRows(2 + n - nolar.length, nolar.length);
 }
 
 // Aynı kişinin başvurularından ilkini bırakır. Diğerlerini "Silinen başvurular" sekmesine taşır.
@@ -267,10 +292,12 @@ function ciftleriTasi_(kitap) {
     for (const iz of k.izler) if (!ilk.has(iz)) ilk.set(iz, k.kalan || k);
   }
   if (!fazla.length) return 0;
-  for (const k of fazla) arsivle_(kitap, k.ad, k.satir, k.kalan.satir[1], k.kalan.ad);
-  // Önce arşiv yazılsın. Satır numaraları kaymasın diye alttan başlayarak sil.
+  arsivle_(kitap, fazla.map(k => ({sekme: k.ad, satir: k.satir, oda: k.kalan.satir[1], kaldigiSekme: k.kalan.ad})));
+  // Arşiv yazılmadan hiçbir satır silinmez.
   SpreadsheetApp.flush();
-  for (const k of fazla.sort((a, b) => b.no - a.no)) satirSil_(k.sayfa, k.no);
+  for (const ad of ['Eğitmenler', 'Katılımcılar']) {
+    satirlariSil_(sayfa_(kitap, ad), fazla.filter(k => k.ad === ad).map(k => k.no));
+  }
   return fazla.length;
 }
 
@@ -543,7 +570,8 @@ function islem_(istek, kilitle) {
   if (istek.action === 'room_detail') {
     // Yalnızca herkese açık alanları döndür.
     const teachers = egitmenler.map(r => ({id: r[0], name: r[2], course: r[4], photo: r[7], content: r.icerik}));
-    const names = katilimcilar.map(r => r[2]);
+    // Katılımcı adları gizlidir. Site bu listeden yalnızca kişi sayısını okur.
+    const names = katilimcilar.map(() => '');
     return {data: {teachers, names}};
   }
   if (istek.action !== 'apply_room') return {error: 'Geçersiz işlem.'};
@@ -600,7 +628,8 @@ function postaylaKontrol_(kitap, odalar, istek, kilitle) {
       const kodHucresi = sayfa.getRange(i + 2, ekSutun_(sayfa, 'Başvuru kodu'));
       const kod = kod_(kodHucresi.getDisplayValue()) || yeniKod_(role === 'teacher' ? 'E' : 'K');
       kodHucresi.setValue(kod);
-      arsivle_(kitap, sekme, sayfa.getRange(i + 2, 1, 1, sayfa.getLastColumn()).getValues()[0], 'Kendisi sildi', '');
+      const satir = sayfa.getRange(i + 2, 1, 1, sayfa.getLastColumn()).getValues()[0];
+      arsivle_(kitap, [{sekme, satir, oda: 'Kendisi sildi', kaldigiSekme: ''}]);
       SpreadsheetApp.flush();
       return basvurum_(kitap, bilgi, {action: 'cancel_application', code: kod}, kilitle);
     }

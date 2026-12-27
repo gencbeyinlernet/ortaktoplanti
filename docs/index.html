@@ -10,7 +10,7 @@
   <script defer src="config.js?v=2"></script>
   <script defer src="rooms.js?v=5"></script>
   <script defer src="covers.js?v=5"></script>
-  <script defer src="app.js?v=16"></script>
+  <script defer src="app.js?v=17"></script>
 </head>
 <body>
   <header>
@@ -18,7 +18,7 @@
       <a class="brand" href="./"><img src="logo.webp" alt="">Türkiye Proje Tabanlı<br>Eğitim Topluluğu</a>
       <nav>
         <a href="#odalar"><span>Eğitim </span>Odalar<span>ı</span></a>
-        <button class="popularButton" aria-haspopup="dialog">En Popüler 10</button>
+        <button class="popularButton" aria-haspopup="dialog">Popüler Eğitimler</button>
         <button id="calendarButton"><span>Eğitim </span>Takvim<span>i</span></button>
         <a id="helpButton" href="#yol-haritasi"><span aria-hidden="true">?</span> Nasıl Katılırım?</a>
       </nav>
@@ -86,7 +86,7 @@
             <div class="stepArt" aria-hidden="true"></div>
             <div data-path="member">
               <h3>Tercihler değerlendirilir</h3>
-              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Başvurular açıkken tercihinizi değiştirebilirsiniz. Eğitmenler, yazdıkları eğitim içeriğine göre tamamen katılımcıların kendi tercihiyle seçilir. Hangi odada hangi eğitmenin en çok oy aldığını “En Popüler 10” ekranında görürsünüz. Kimin kimi seçtiği gizli kalır.</p>
+              <p>“Başvurunuz alındı” mesajıyla kaydınız tamamlanır. Başvurular açıkken tercihinizi değiştirebilirsiniz. Eğitmenler, yazdıkları eğitim içeriğine göre tamamen katılımcıların kendi tercihiyle seçilir. Hangi odada hangi eğitmenin en çok oy aldığını “Popüler Eğitimler” ekranında görürsünüz. Kimin kimi seçtiği gizli kalır.</p>
             </div>
             <div data-path="teacher" hidden>
               <h3>Tercihler değerlendirilir</h3>
@@ -114,7 +114,8 @@
           </details>
           <details>
             <summary>Bilgilerimi kimler görebilir?</summary>
-            <p>Odayı ziyaret eden herkes adınızı, soyadınızı ve toplam katılımcı sayısını görebilir. Eğitmenlerin profil fotoğrafları ve eğitim içerikleri de görünür. Odaların en çok oylanan eğitmenleri de herkese açıktır. E-posta adreslerini, kimin hangi eğitmeni seçtiğini ve tercih sayılarını yalnızca organizatör görebilir.</p>
+            <p>Yalnızca ad soyad ve e-posta isteriz. Telefon, kimlik numarası veya adres sormayız. Katılımcıların adı, e-postası ve kimi seçtiği sitede gösterilmez. Bu bilgiler organizatörün Google tablosunda tutulur, yalnızca başvurunuz için kullanılır ve kimseyle paylaşılmaz.</p>
+            <p>Eğitmenlerden profil fotoğrafı ve eğitim açıklaması da isteriz. Katılımcılar eğitmenini tanısın diye eğitmenin adı, fotoğrafı ve açıklaması herkese açıktır. Odaların en çok oylanan eğitmenleri de herkese açıktır.</p>
             <p>E-posta adresinizi bilen biri hangi eğitime başvurduğunuzu kontrol edebilir ve başvurunuzu silebilir. Sizin silmediğiniz bir başvuru kaybolursa organizatöre yazın, kaydınız geri alınabilir.</p>
           </details>
           <details>
@@ -140,7 +141,7 @@
     <section class="wrap" id="odalar">
       <div class="toolbar">
         <h2>Eğitim Odaları <span id="count" aria-live="polite"></span></h2>
-        <button class="popularButton" aria-haspopup="dialog"><i aria-hidden="true">&#xEA24;</i> En Popüler 10</button>
+        <button class="popularButton" aria-haspopup="dialog"><i aria-hidden="true">&#xEA24;</i> Popüler Eğitimler</button>
         <button id="checkButton" aria-haspopup="dialog" hidden><i aria-hidden="true">&#xEA5E;</i> Başvurumu kontrol et</button>
         <label class="search"><input id="query" type="search" placeholder="Eğitim ara…" aria-label="Eğitim ara"></label>
       </div>
@@ -179,7 +180,7 @@
         <div class="date" id="remaining" hidden><i aria-hidden="true">&#xEA70;</i><span></span></div>
         <div id="roomCapacity"></div>
         <details id="roster" hidden>
-          <summary>Odadakileri gör <i aria-hidden="true">&#xEA5F;</i></summary>
+          <summary>Eğitmenleri gör <i aria-hidden="true">&#xEA5F;</i></summary>
           <div id="members"></div>
         </details>
       </section>
@@ -195,14 +196,15 @@
         <section id="rules" aria-labelledby="rulesTitle" hidden>
           <small>Başvurmadan önce</small>
           <h3 id="rulesTitle" tabindex="-1">Başvuru nasıl işliyor?</h3>
-          <div class="notice"><i aria-hidden="true">&#xEA52;</i><p><strong>Bütün eğitimler aynı gün ve aynı saatte yapılacak.</strong> Bu eğitime başvurursanız daha sonra başka bir eğitime eğitmen veya katılımcı olarak başvuramazsınız. Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
+          <div class="notice"><i aria-hidden="true">&#xEA52;</i><p><strong>Yalnızca bir odaya başvurabilirsiniz.</strong> Bütün eğitimler aynı gün ve aynı saatte yapılacak. Bu odaya başvurursanız başka bir odaya eğitmen veya katılımcı olarak başvuramazsınız. Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
           <ul>
             <li><i aria-hidden="true">&#xEB04;</i><div><strong>Başvurunuzu değiştirebilir veya silebilirsiniz</strong><p>Eğitmenler ve katılımcılar başvurusunu istediği zaman silebilir. Başvurular açıkken yeniden veya başka bir odaya başvurabilir.</p></div></li>
-            <li><i aria-hidden="true">&#xF34D;</i><div><strong>Eğitmeninizi siz seçersiniz</strong><p>Eğitmenler anlatacakları konuları yazar. İçeriklerini okuyup eğitmeninizi tamamen kendi tercihinize göre seçersiniz.</p></div></li>
+            <li><i aria-hidden="true">&#xF34D;</i><div><strong>Eğitmeninizi siz seçersiniz</strong><p>Eğitmenler profil fotoğrafı ve eğitim açıklaması eklemek zorundadır. Bunlara bakıp eğitmeninizi tamamen kendi tercihinize göre seçersiniz.</p></div></li>
+            <li><i aria-hidden="true">&#xEAE2;</i><div><strong>Bilgileriniz paylaşılmaz</strong><p>Yalnızca ad soyad ve e-posta isteriz. Telefon, kimlik numarası veya adres sormayız. Katılımcıların adı ve e-postası sitede gösterilmez.</p></div></li>
             <li><i aria-hidden="true">&#xEAC7;</i><div><strong>Size özel bir kod verilir</strong><p>Başka bir cihazdan girmek için başvuru kodunuzu saklayın. Kodu kimseyle paylaşmayın.</p></div></li>
             <li><i aria-hidden="true">&#xEBF2;</i><div><strong>İlk 100 kişi asil listeye girer</strong><p>Sonraki başvurular yedek listeye alınır. Yer açılınca sıra yedeklere geçer.</p></div></li>
             <li><i aria-hidden="true">&#xEA70;</i><div><strong>Katılımınızı onaylamanız gerekir</strong><p>Başvurular kapanıp eğitim bağlantısı paylaşılınca <span id="confirmHours">24</span> saat içinde bu odadan onaylayın. Onaylamazsanız yeriniz yedeğe geçer.</p></div></li>
-            <li><i aria-hidden="true">&#xEAE2;</i><div><strong>Bağlantıyı yalnızca onaylayanlar görür</strong><p>Eğitime, katılımınızı onayladıktan sonra bu odadan girersiniz. Başvurmayanlar bağlantıyı göremez.</p></div></li>
+            <li><i aria-hidden="true">&#xEADE;</i><div><strong>Bağlantıyı yalnızca onaylayanlar görür</strong><p>Eğitime, katılımınızı onayladıktan sonra bu odadan girersiniz. Başvurmayanlar bağlantıyı göremez.</p></div></li>
           </ul>
           <button id="start" class="primary">Okudum, başvuruya geç <i aria-hidden="true">&#xEA1F;</i></button>
           <button id="haveCode" class="textButton">Daha önce başvurdum, kodum var</button>
@@ -231,7 +233,7 @@
                 <input type="file" required id="photo" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
                 <i aria-hidden="true">&#xEA54;</i>
                 <img id="preview" hidden alt="Profil fotoğrafı önizlemesi">
-                <span><strong id="photoAction">Fotoğraf seçin</strong><span>En fazla 10 MB</span></span>
+                <span><strong id="photoAction">Fotoğraf seçin</strong><span>Zorunlu, en fazla 10 MB</span></span>
                 <i aria-hidden="true">&#xEB47;</i>
               </span>
             </label>
@@ -244,8 +246,8 @@
               <p class="note" id="choiceNote">Eğitmenlerin yazdığı eğitim içeriklerini okuyup kendi tercihinize göre birini seçin.</p>
               <div id="options"></div>
             </fieldset>
-            <div class="notice" id="sameTime"><i aria-hidden="true">&#xEA52;</i><p><strong>Bütün eğitimler aynı gün ve aynı saatte yapılacak.</strong> Bu eğitime başvurursanız daha sonra başka bir eğitime eğitmen veya katılımcı olarak başvuramazsınız. Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
-            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Adınız ve soyadınız herkese açıktır. Eğitmenlerin fotoğrafı ve eğitim içeriği de görünür. E-postanızı ve kimi seçtiğinizi yalnızca organizatör görür. Odaların en çok oylanan eğitmenleri herkese açıktır.</span></p>
+            <div class="notice" id="sameTime"><i aria-hidden="true">&#xEA52;</i><p><strong>Yalnızca bir odaya başvurabilirsiniz.</strong> Bütün eğitimler aynı gün ve aynı saatte yapılacak. Bu odaya başvurursanız başka bir odaya eğitmen veya katılımcı olarak başvuramazsınız. Katılmayacaksanız lütfen başvuru yapmayın.</p></div>
+            <p class="privacy"><i aria-hidden="true">&#xEAE2;</i><span>Bilgileriniz yalnızca bu başvuru için kullanılır ve kimseyle paylaşılmaz. Katılımcıların adı, e-postası ve kimi seçtiği sitede gösterilmez. Eğitmenlerin adı, profil fotoğrafı ve eğitim açıklaması, katılımcılar onları tanısın diye herkese açıktır. Odaların en çok oylanan eğitmenleri herkese açıktır.</span></p>
             <button id="submit" class="primary"><span id="submitLabel">Başvuruyu gönder</span> <i aria-hidden="true">&#xEA1F;</i></button>
           </div>
           <p id="result" role="status"></p>
@@ -311,7 +313,7 @@
   <dialog id="popular" class="body" aria-labelledby="popularTitle">
     <button class="close" aria-label="Kapat">×</button>
     <small id="popularKind">Başvuru sıralaması</small>
-    <h2 id="popularTitle">En Popüler 10 Eğitim</h2>
+    <h2 id="popularTitle">Popüler Eğitimler</h2>
     <div id="rankBy" role="group" aria-label="Sıralama ölçütü ve eğitmen listesi">
       <button data-key="total" aria-pressed="true"><strong>–</strong>Toplam başvuru</button>
       <button data-key="memberCount" aria-pressed="false"><strong>–</strong>Katılımcı</button>
