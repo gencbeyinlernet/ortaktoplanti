@@ -1,14 +1,10 @@
 // Oda kodları, başlık veya takvim düzenlendiğinde de aynı kalır.
+// was: birleştirmeden önceki ad. Tabloda bu ad duruyorsa sitede yeni ad görünür.
 const catalog = [
   {
-    id: "ot-etik", category: "Teknoloji", art: 0,
-    title: "Teknoloji Çağında Etik ve Güvenlik",
-    description: "Bir uygulamanın istediği izinleri inceleyin. Gizlilik, dijital ayak izi ve telif hakkı üzerine günlük hayattan örnekleri tartışın."
-  },
-  {
     id: "ot-devops", category: "Yazılım", art: 1,
-    title: "DevOps",
-    description: "Bir kod değişikliğinin testten geçip yayına ulaşana kadar izlediği yolu keşfedin. Basit bir sürekli entegrasyon akışı kurun."
+    title: "GitHub ve DevOps", was: "DevOps",
+    description: "İlk deponuzu oluşturun, bir dal üzerinde çalışıp birleştirme isteği açın. Değişikliğin testten geçip yayına ulaştığı basit bir akış kurun."
   },
   {
     id: "ot-bulut", category: "Teknoloji", art: 2,
@@ -27,8 +23,8 @@ const catalog = [
   },
   {
     id: "ot-temel", category: "Yapay Zekâ", art: 5,
-    title: "Yapay Zekâ Araçları Temel Seviye Eğitimi",
-    description: "Günlük bir görevi farklı yapay zekâ araçlarıyla deneyin. Üretilen metinleri ve görselleri doğruluk ve amaca uygunluk açısından karşılaştırın."
+    title: "Yapay Zekâ Araçları ve İstem Yazma", was: "Yapay Zekâ Araçları Temel Seviye Eğitimi",
+    description: "Günlük bir görevi farklı yapay zekâ araçlarıyla deneyin. İsteme bağlam, örnek ve çıktı biçimi ekleyerek yanıtları adım adım iyileştirin."
   },
   {
     id: "ot-ajan", category: "Yapay Zekâ", art: 6,
@@ -36,29 +32,19 @@ const catalog = [
     description: "Tekrarlanan bir işi adımlara ayırın. Bir ajanın bilgi topladığı, taslak hazırladığı ve sizden onay aldığı bir akış tasarlayın."
   },
   {
-    id: "ot-icerik", category: "Eğitim", art: 7,
-    title: "Yapay Zekâ ile Ders İçeriği Hazırlama",
-    description: "Bir öğrenme hedefinden yola çıkarak konu anlatımı, örnek soru ve sınıf etkinliği hazırlayın. İçeriği farklı öğrenci düzeylerine uyarlayın."
-  },
-  {
     id: "ot-canva", category: "Tasarım", art: 8,
-    title: "Canva ile Ders Tasarımı",
-    description: "Canva’da renk, yazı ve sayfa düzenini kullanarak aynı konu için bir ders sunumu ve öğrenci çalışma sayfası tasarlayın."
+    title: "Canva ve Yapay Zekâ ile Sunum Tasarımı", was: "Canva ile Ders Tasarımı",
+    description: "Yapay zekâyla bir metinden sunum akışı çıkarın. Canva’da renk, yazı ve sayfa düzenini kullanarak ders sunumu ve çalışma sayfası tasarlayın."
   },
   {
     id: "ot-egitim", category: "Eğitim", art: 9,
-    title: "Eğitimde Yapay Zekâ Uygulamaları",
-    description: "Ders öncesi hazırlıktan öğrenci geri bildirimine kadar sınıfta yapay zekânın hangi aşamalarda yardımcı olabileceğini örneklerle inceleyin."
+    title: "Eğitimde Yapay Zekâ: Ders İçeriği ve Ölçme", was: "Eğitimde Yapay Zekâ Uygulamaları",
+    description: "Bir öğrenme hedefinden yola çıkarak konu anlatımı, sınıf etkinliği ve sorular hazırlayın. Dereceli puanlama anahtarıyla öğrencilere geri bildirim oluşturun."
   },
   {
     id: "ot-oyun", category: "Tasarım", art: 10,
-    title: "Yapay Zekâ ile Oyun Tasarımı",
-    description: "Bir oyun fikrinin kurallarını, karakterlerini ve görevlerini geliştirin. İlk bölümü tasarlayıp oyuncu seçimlerinin etkisini sınayın."
-  },
-  {
-    id: "ot-hikaye", category: "Tasarım", art: 11,
-    title: "Yapay Zekâ ile Senaryo ve Hikâyeleştirme",
-    description: "Bir ana fikirden karakter, çatışma ve sahne akışı oluşturun. Aynı sahneyi farklı bakış açılarından yazarak anlatımın nasıl değiştiğini görün."
+    title: "Yapay Zekâ ile Oyun ve Hikâye Tasarımı", was: "Yapay Zekâ ile Oyun Tasarımı",
+    description: "Bir ana fikirden karakter, çatışma ve sahneler oluşturun. Hikâyenizi kuralları ve görevleri olan bir oyuna dönüştürüp ilk bölümü tasarlayın."
   },
   {
     id: "ot-animasyon", category: "Tasarım", art: 12,
@@ -66,24 +52,9 @@ const catalog = [
     description: "Renk, kompozisyon ve hareketin bir mesajı nasıl yönlendirdiğini inceleyin. Bir görseli kısa bir animasyona dönüştürün."
   },
   {
-    id: "ot-istem", category: "Yapay Zekâ", art: 13,
-    title: "Yapay Zekâ ile İstem Yazma Teknikleri",
-    description: "Bir isteme bağlam, örnek ve çıktı biçimi ekleyerek yanıtı adım adım iyileştirin. Farklı istemlerin sonuçlarını karşılaştırın."
-  },
-  {
-    id: "ot-harita", category: "Veri Bilimi", art: 14,
-    title: "Veri Görselleştirme ve Zihin Haritaları Eğitimi",
-    description: "Bir veri kümesi için doğru grafik türünü seçin. Kavramlar arasındaki bağlantıları bir zihin haritasına aktarın."
-  },
-  {
     id: "ot-sanat", category: "Tasarım", art: 15,
     title: "Ses, Müzik ve Sanatsal Uygulamalarda Yapay Zekâ Kullanımı",
     description: "Bir sahneye uygun ses, ritim ve müzik örnekleri üretin. Yaratıcı çalışmalarda eser sahipliği ve kullanım izinlerini ele alın."
-  },
-  {
-    id: "ot-sunum", category: "Yapay Zekâ", art: 16,
-    title: "Yapay Zekâ ile Sunum Hazırlama",
-    description: "Bir metinden sunum akışı çıkarın. Her slayt için ana mesaj, görsel ve konuşmacı notlarını birlikte planlayın."
   },
   {
     id: "ot-akademi", category: "Eğitim", art: 17,
@@ -91,14 +62,9 @@ const catalog = [
     description: "Bir araştırma sorusunu daraltın, kaynakları karşılaştırın ve bir metin taslağı oluşturun. Yapay zekânın önerdiği atıfları denetleyin."
   },
   {
-    id: "ot-olcme", category: "Eğitim", art: 18,
-    title: "Yapay Zekâ ile Ölçme ve Değerlendirme",
-    description: "Bir kazanıma uygun sorular ve dereceli puanlama anahtarı hazırlayın. Örnek öğrenci yanıtları üzerinden geri bildirim oluşturun."
-  },
-  {
     id: "ot-web", category: "Yazılım", art: 19,
     title: "Yapay Zekâ ile Web Sitesi ve Uygulama Geliştirme",
-    description: "Bir ürün fikrini gereksinimlere dönüştürün. Yapay zekâ desteğiyle arayüzü oluşturun ve temel işlevleri tarayıcıda test edin."
+    description: "Bir ürün fikrini gereksinimlere dönüştürün. Claude Code ve ChatGPT Codex ile arayüzü ve temel işlevleri geliştirip testlerle doğrulayın."
   },
   {
     id: "ot-yerel", category: "Yapay Zekâ", art: 20,
@@ -107,18 +73,8 @@ const catalog = [
   },
   {
     id: "ot-colab", category: "Veri Bilimi", art: 21,
-    title: "Google Colab ile İleri Seviye Veri Analizi",
-    description: "Google Colab üzerinde Python ile eksik verileri inceleyin, veri kümelerini birleştirin ve analiz sonuçlarını grafiklerle yorumlayın."
-  },
-  {
-    id: "ot-kod", category: "Yazılım", art: 22,
-    title: "Claude Code ve ChatGPT Codex Kullanım Rehberi",
-    description: "Bir yazılım görevini Claude Code ve ChatGPT Codex ile ele alın. Önerilen kod değişikliklerini gözden geçirip testlerle doğrulayın."
-  },
-  {
-    id: "ot-github", category: "Yazılım", art: 23,
-    title: "GitHub Kullanım Rehberi",
-    description: "İlk deponuzu oluşturun, değişikliklerinizi kaydedin ve bir dal üzerinde çalışın. Kod incelemesi için birleştirme isteği açmayı deneyin."
+    title: "Veri Analizi ve Görselleştirme", was: "Google Colab ile İleri Seviye Veri Analizi",
+    description: "Google Colab üzerinde Python ile verileri temizleyip birleştirin. Doğru grafik türünü seçin, sonuçları grafiklerle ve zihin haritasıyla anlatın."
   },
   {
     id: "ot-arduino", category: "Teknoloji", art: 24,
@@ -137,7 +93,19 @@ const catalog = [
   },
   {
     id: "ot-siber", category: "Teknoloji", art: 27,
-    title: "Siber Güvenlik Temelleri",
-    description: "Sahte mesajları tanıyın, hesaplarınızı güçlü parola ve iki adımlı doğrulamayla koruyun. İzinli bir deneme ortamında örnek bir güvenlik açığını bulup kapatın."
+    title: "Dijital Etik ve Siber Güvenlik", was: "Siber Güvenlik Temelleri",
+    description: "Gizlilik, dijital ayak izi ve telif hakkını günlük hayattan örneklerle tartışın. Sahte mesajları tanıyın, hesaplarınızı güçlü parola ve iki adımlı doğrulamayla koruyun."
   }
 ];
+// Birleştirilen odalar. Soldaki oda kalktı, başvuruları sağdaki odada.
+const mergedRooms = {
+  "ot-istem": "ot-temel",
+  "ot-icerik": "ot-egitim",
+  "ot-olcme": "ot-egitim",
+  "ot-sunum": "ot-canva",
+  "ot-hikaye": "ot-oyun",
+  "ot-kod": "ot-web",
+  "ot-github": "ot-devops",
+  "ot-etik": "ot-siber",
+  "ot-harita": "ot-colab"
+};

@@ -18,48 +18,51 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '9';
+const TABLO_SURUMU = '10';
 // Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
   [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
   [4, 'ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme'],
   [5, 'ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme'],
-  [6, 'ot-siber', 'Siber Güvenlik Temelleri']
+  [6, 'ot-siber', 'Dijital Etik ve Siber Güvenlik']
 ];
 // Boş bir tabloda ilk kurulumda eklenip başvuruya açılan odalar. Kodlar rooms.js ile aynıdır.
 const ILK_ODALAR = [
-  ['ot-etik', 'Teknoloji Çağında Etik ve Güvenlik'],
-  ['ot-devops', 'DevOps'],
+  ['ot-devops', 'GitHub ve DevOps'],
   ['ot-bulut', 'Bulut Teknolojileri'],
   ['ot-mobil', 'Mobil Uygulama Geliştirme Atölyesi'],
   ['ot-makine', 'Makine Öğrenmesi Uygulamaları'],
-  ['ot-temel', 'Yapay Zekâ Araçları Temel Seviye Eğitimi'],
+  ['ot-temel', 'Yapay Zekâ Araçları ve İstem Yazma'],
   ['ot-ajan', 'Yapay Zekâ Ajanları ile Otomasyon Oluşturma'],
-  ['ot-icerik', 'Yapay Zekâ ile Ders İçeriği Hazırlama'],
-  ['ot-canva', 'Canva ile Ders Tasarımı'],
-  ['ot-egitim', 'Eğitimde Yapay Zekâ Uygulamaları'],
-  ['ot-oyun', 'Yapay Zekâ ile Oyun Tasarımı'],
-  ['ot-hikaye', 'Yapay Zekâ ile Senaryo ve Hikâyeleştirme'],
+  ['ot-canva', 'Canva ve Yapay Zekâ ile Sunum Tasarımı'],
+  ['ot-egitim', 'Eğitimde Yapay Zekâ: Ders İçeriği ve Ölçme'],
+  ['ot-oyun', 'Yapay Zekâ ile Oyun ve Hikâye Tasarımı'],
   ['ot-animasyon', 'Görsel Tasarım ve Animasyon Eğitimi'],
-  ['ot-istem', 'Yapay Zekâ ile İstem Yazma Teknikleri'],
-  ['ot-harita', 'Veri Görselleştirme ve Zihin Haritaları Eğitimi'],
   ['ot-sanat', 'Ses, Müzik ve Sanatsal Uygulamalarda Yapay Zekâ Kullanımı'],
-  ['ot-sunum', 'Yapay Zekâ ile Sunum Hazırlama'],
   ['ot-akademi', 'Yapay Zekâ ile Akademik Çalışmalar ve Uygulamalar'],
-  ['ot-olcme', 'Yapay Zekâ ile Ölçme ve Değerlendirme'],
   ['ot-web', 'Yapay Zekâ ile Web Sitesi ve Uygulama Geliştirme'],
   ['ot-yerel', 'Kapalı Sistem Yapay Zekâ Uygulamaları – Ollama ve LM Studio'],
-  ['ot-colab', 'Google Colab ile İleri Seviye Veri Analizi'],
-  ['ot-kod', 'Claude Code ve ChatGPT Codex Kullanım Rehberi'],
-  ['ot-github', 'GitHub Kullanım Rehberi'],
+  ['ot-colab', 'Veri Analizi ve Görselleştirme'],
   ['ot-arduino', 'Herkese Açık Arduino Eğitimi'],
   ['ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme'],
   ['ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme'],
-  ['ot-siber', 'Siber Güvenlik Temelleri']
+  ['ot-siber', 'Dijital Etik ve Siber Güvenlik']
+];
+// Benzer eğitimler bir kez birleştirilir: kalan oda, önceki adı, yeni adı ve kalkan odalar.
+const BIRLESEN = [
+  ['ot-temel', 'Yapay Zekâ Araçları Temel Seviye Eğitimi', 'Yapay Zekâ Araçları ve İstem Yazma', ['ot-istem']],
+  ['ot-egitim', 'Eğitimde Yapay Zekâ Uygulamaları', 'Eğitimde Yapay Zekâ: Ders İçeriği ve Ölçme', ['ot-icerik', 'ot-olcme']],
+  ['ot-canva', 'Canva ile Ders Tasarımı', 'Canva ve Yapay Zekâ ile Sunum Tasarımı', ['ot-sunum']],
+  ['ot-oyun', 'Yapay Zekâ ile Oyun Tasarımı', 'Yapay Zekâ ile Oyun ve Hikâye Tasarımı', ['ot-hikaye']],
+  ['ot-web', 'Yapay Zekâ ile Web Sitesi ve Uygulama Geliştirme', 'Yapay Zekâ ile Web Sitesi ve Uygulama Geliştirme', ['ot-kod']],
+  ['ot-devops', 'DevOps', 'GitHub ve DevOps', ['ot-github']],
+  ['ot-siber', 'Siber Güvenlik Temelleri', 'Dijital Etik ve Siber Güvenlik', ['ot-etik']],
+  ['ot-colab', 'Google Colab ile İleri Seviye Veri Analizi', 'Veri Analizi ve Görselleştirme', ['ot-harita']]
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
-const ILK_BASLANGIC = '2026-12-28T10:00:00+03:00';
-const ESKI_BASLANGIC = '2026-12-27T20:00:00+03:00';
+const ILK_BASLANGIC = '2026-12-28T11:00:00+03:00';
+// Önceki sürümlerin yazdığı saatler. Elle değiştirilmediyse yeni saate geçilir.
+const ESKI_BASLANGIC = ['2026-12-27T20:00:00+03:00', '2026-12-28T10:00:00+03:00'];
 const BASLANGIC_NOTU = 'Katılımcılar bu tarihe kadar başvuramaz, sitede geri sayım görünür. Eğitmenler açık odalara beklemeden başvurur. Hemen başlatmak için hücreyi boş bırakın.';
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 // Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
@@ -115,6 +118,8 @@ function tabloyuGuncelle_(kitap) {
   }
   ayarlariKur_(kitap);
   yeniOdalariAc_(kitap);
+  basvurulariTasi_(kitap);
+  odalariBirlestir_(kitap);
   ciftleriTasi_(kitap);
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
@@ -151,10 +156,9 @@ function ayarlariKur_(kitap) {
       BASLANGIC_NOTU]]);
     ayarlar.getRange(no, 2).setNumberFormat('dd.MM.yyyy HH:mm');
   } else {
-    // İlk yazılan saat elle değiştirilmediyse yeni saate geçilir.
     const no = adlar.indexOf('Başvuru başlangıcı') + 1;
     const hucre = ayarlar.getRange(no, 2);
-    if (zaman_(hucre.getValue()) === Date.parse(ESKI_BASLANGIC)) hucre.setValue(new Date(ILK_BASLANGIC));
+    if (ESKI_BASLANGIC.some(saat => Date.parse(saat) === zaman_(hucre.getValue()))) hucre.setValue(new Date(ILK_BASLANGIC));
     ayarlar.getRange(no, 3).setValue(BASLANGIC_NOTU);
   }
   for (const ad of Object.keys(kutular)) {
@@ -234,12 +238,55 @@ function basvurulariGeriGetir_(kitap) {
     kodlariTamamla_(sayfa);
   }
   SpreadsheetApp.flush();
+  basvurulariTasi_(kitap);
   // Sıfırlamadan sonra yeniden başvuranların ilk başvurusu kalır.
   const tasinan = ciftleriTasi_(kitap);
   SpreadsheetApp.flush();
   ayarlar.deleteProperty('SON_YEDEK');
   return toplam + ' başvuru geri getirildi.'
     + (tasinan ? ' Aynı kişiye ait ' + tasinan + ' fazla başvuru Silinen başvurular sekmesine taşındı.' : '');
+}
+
+// Kalkan odaya yapılmış başvuruların oda kodunu kalan odanın koduyla değiştirir. Başka hücreye dokunmaz.
+function basvurulariTasi_(kitap) {
+  const yeniKod = new Map();
+  for (const [kalan, , , kalkanlar] of BIRLESEN) for (const kod of kalkanlar) yeniKod.set(kod, kalan);
+  for (const ad of ['Eğitmenler', 'Katılımcılar']) {
+    const sayfa = sayfa_(kitap, ad);
+    satirlar_(sayfa).forEach((satir, i) => {
+      const kod = yeniKod.get(satir[1].trim());
+      if (kod) sayfa.getRange(i + 2, 2).setValue(kod);
+    });
+  }
+  // Başvurular taşınmadan hiçbir oda satırı silinmez.
+  SpreadsheetApp.flush();
+}
+
+function odalariBirlestir_(kitap) {
+  const sayfa = sayfa_(kitap, 'Odalar');
+  const linkSutunu = ekSutun_(sayfa, 'Eğitim bağlantısı');
+  for (const [kalan, eskiAd, yeniAd, kalkanlar] of BIRLESEN) {
+    const satirlar = satirlar_(sayfa);
+    const yeri = kod => satirlar.findIndex(r => r[0].trim() === kod) + 2;
+    const digerleri = kalkanlar.map(yeri).filter(no => no > 1);
+    let no = yeri(kalan);
+    // Yönetici kalan odayı silmişse kalkan ilk oda onun yerine geçer.
+    if (no < 2 && digerleri.length) {
+      no = digerleri.shift();
+      sayfa.getRange(no, 1, 1, 2).setValues([[kalan, yeniAd]]);
+    } else if (no > 1 && satirlar[no - 2][1].trim() === eskiAd) {
+      sayfa.getRange(no, 2).setValue(yeniAd);
+    }
+    for (const diger of digerleri) {
+      // Kalan odada takvim veya bağlantı yoksa kalkan odadaki korunur.
+      for (const sutun of [3, linkSutunu]) {
+        const hucre = sayfa.getRange(no, sutun);
+        const deger = sayfa.getRange(diger, sutun);
+        if (!hucre.getDisplayValue().trim() && deger.getDisplayValue().trim()) deger.copyTo(hucre);
+      }
+    }
+    for (const diger of digerleri.sort((a, b) => b - a)) satirSil_(sayfa, diger);
+  }
 }
 
 function yeniOdalariAc_(kitap) {

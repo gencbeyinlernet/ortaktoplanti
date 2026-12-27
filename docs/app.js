@@ -562,11 +562,18 @@ async function loadRooms() {
     updateRestart();
     $("#checkButton").hidden = !active.some(room => room.checkByMail);
     const byId = new Map(active.map(item => [item.id, item]));
+    for (const [old, id] of Object.entries(mergedRooms)) {
+      // Tablo henüz birleştirilmediyse kalkan oda gösterilmez. Birleştirildiyse başvuru kodu yeni odaya geçer.
+      if (byId.delete(old) || !codes[old]) continue;
+      if (!codes[id]) saveCode(id, codes[old]);
+      saveCode(old);
+    }
     let merged = catalog.map(item => {
       const match = byId.get(item.id);
       if (!match) return {...item, open: false};
       byId.delete(item.id);
-      return { ...item, ...match, ...openState(match) };
+      const title = match.title && match.title !== item.was ? match.title : item.title;
+      return { ...item, ...match, title, ...openState(match) };
     });
     // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
     for (const item of byId.values()) {
