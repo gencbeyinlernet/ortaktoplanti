@@ -26,6 +26,37 @@ const YENI_ODALAR = [
   [5, 'ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme'],
   [6, 'ot-siber', 'Siber Güvenlik Temelleri']
 ];
+// Boş bir tabloda ilk kurulumda eklenip başvuruya açılan odalar. Kodlar rooms.js ile aynıdır.
+const ILK_ODALAR = [
+  ['ot-etik', 'Teknoloji Çağında Etik ve Güvenlik'],
+  ['ot-devops', 'DevOps'],
+  ['ot-bulut', 'Bulut Teknolojileri'],
+  ['ot-mobil', 'Mobil Uygulama Geliştirme Atölyesi'],
+  ['ot-makine', 'Makine Öğrenmesi Uygulamaları'],
+  ['ot-temel', 'Yapay Zekâ Araçları Temel Seviye Eğitimi'],
+  ['ot-ajan', 'Yapay Zekâ Ajanları ile Otomasyon Oluşturma'],
+  ['ot-icerik', 'Yapay Zekâ ile Ders İçeriği Hazırlama'],
+  ['ot-canva', 'Canva ile Ders Tasarımı'],
+  ['ot-egitim', 'Eğitimde Yapay Zekâ Uygulamaları'],
+  ['ot-oyun', 'Yapay Zekâ ile Oyun Tasarımı'],
+  ['ot-hikaye', 'Yapay Zekâ ile Senaryo ve Hikâyeleştirme'],
+  ['ot-animasyon', 'Görsel Tasarım ve Animasyon Eğitimi'],
+  ['ot-istem', 'Yapay Zekâ ile İstem Yazma Teknikleri'],
+  ['ot-harita', 'Veri Görselleştirme ve Zihin Haritaları Eğitimi'],
+  ['ot-sanat', 'Ses, Müzik ve Sanatsal Uygulamalarda Yapay Zekâ Kullanımı'],
+  ['ot-sunum', 'Yapay Zekâ ile Sunum Hazırlama'],
+  ['ot-akademi', 'Yapay Zekâ ile Akademik Çalışmalar ve Uygulamalar'],
+  ['ot-olcme', 'Yapay Zekâ ile Ölçme ve Değerlendirme'],
+  ['ot-web', 'Yapay Zekâ ile Web Sitesi ve Uygulama Geliştirme'],
+  ['ot-yerel', 'Kapalı Sistem Yapay Zekâ Uygulamaları – Ollama ve LM Studio'],
+  ['ot-colab', 'Google Colab ile İleri Seviye Veri Analizi'],
+  ['ot-kod', 'Claude Code ve ChatGPT Codex Kullanım Rehberi'],
+  ['ot-github', 'GitHub Kullanım Rehberi'],
+  ['ot-arduino', 'Herkese Açık Arduino Eğitimi'],
+  ['ot-tubitak', 'TÜBİTAK 2204-A ve 2204-B Proje Geliştirme'],
+  ['ot-iha', 'İnsansız Hava Araçları, Otonom Uçuş ve Görüntü İşleme'],
+  ['ot-siber', 'Siber Güvenlik Temelleri']
+];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 // Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
@@ -51,12 +82,9 @@ function kurulum() {
     sayfa.setColumnWidths(1, basliklar[ad].length, 180);
     sayfa.setColumnWidth(2, 240);
     if (ad === 'Odalar') {
-      sayfa.getRange(2, 1, 3, 2).setValues([
-        ['oda-1', 'Yapay Zekâ Atölyesi'],
-        ['oda-2', 'Robotik ve Kodlama'],
-        ['oda-3', 'Dijital Tasarım']
-      ]);
-      sayfa.getRange('D2:D').insertCheckboxes();
+      // Kutu eklemek hücreleri boşalttığı için odalar sonra yazılır.
+      sayfa.getRange(2, 4, sayfa.getMaxRows() - 1, 1).insertCheckboxes();
+      sayfa.getRange(2, 1, ILK_ODALAR.length, 4).setValues(ILK_ODALAR.map(([kod, baslik]) => [kod, baslik, '', true]));
     }
     if (ad === 'Eğitmenler') sayfa.hideColumns(8);
   }

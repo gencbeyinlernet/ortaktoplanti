@@ -519,7 +519,7 @@ async function loadRooms() {
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
     updateCountdown();
     // Başvurular sıfırlandıysa önceden başvuranlar uyarılır.
-    const restarted = active.find(room => room.restartedAt)?.restartedAt;
+    const restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
     $("#restart").hidden = !restarted;
     if (restarted) $("#restart").textContent = "Başvurular " + new Date(restarted + "T12:00:00Z")
       .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "UTC"})
