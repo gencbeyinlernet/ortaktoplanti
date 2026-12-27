@@ -136,6 +136,8 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
 }
 @keyframes titleStar { 50% { transform: scale(.35) rotate(45deg); opacity: .3 } }
 .intro p { color: #ced8e1; max-width: min(480px,95%); font-size: clamp(1rem,1.23vw,1.12rem) }
+.intro .slogan { max-width: none; margin-bottom: 14px; font: 560 clamp(1.45rem,2.1vw,1.9rem)/1.25 Source,Georgia,serif; letter-spacing: -.015em; color: #9ff0e4; text-wrap: balance }
+.intro #restart { margin-top: 18px; padding: 12px 16px; border-left: 4px solid var(--gold); border-radius: 10px; background: #f3c77e1f; color: white; font-size: .95rem; font-weight: 600 }
 #countdown { margin-top: 24px; color: white }
 #countdownTitle { display: block; font-size: .95rem; font-weight: 700 }
 #countdownBoxes { display: flex; gap: 10px; margin: 10px 0 }
@@ -771,6 +773,8 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .heroImage { position: static; width: min(114%,475px); transform: none; margin: -16px 0 -8px }
   .intro { padding: 35px 0 0; width: 100%; text-align: center; z-index: 1 }
   .intro p { max-width: 410px; width: 98%; margin: auto }
+  .intro .slogan { margin: 4px auto 12px }
+  .intro #restart { margin: 18px auto 0; text-align: left }
   .introActions, .guideFooter {
     justify-content: center;
     flex-wrap: wrap;

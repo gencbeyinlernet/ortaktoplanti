@@ -751,6 +751,9 @@ function odaListesi_(kitap, odalar, katalog, son) {
     }
   }
   const confirmHours = onaySaati_(kitap);
+  const yedek = PropertiesService.getScriptProperties().getProperty('SON_YEDEK');
+  // Site, sıfırlama duyurusunu bu tarihle gösterir. Başvurular geri getirilince duyuru kalkar.
+  const restartedAt = yedek ? yedek.slice(0, 10) : null;
   return {data: liste.map(oda => ({
     ...oda,
     teacherOptional: true, // Site, eğitmensiz odada katılımcı başvurusunu buna göre açar.
@@ -759,6 +762,7 @@ function odaListesi_(kitap, odalar, katalog, son) {
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
     checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
     confirmHours,
+    restartedAt,
     deadline: son ? son.toISOString() : null,
     memberCount: (katilim.get(oda.id) || []).length,
     teacherCount: (egitim.get(oda.id) || []).length,

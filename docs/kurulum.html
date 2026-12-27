@@ -48,8 +48,8 @@ textarea { width:100%; height:160px; font:13px monospace }
     <h3>Bütün başvuruları sıfırlayın veya geri getirin</h3>
     <p>Kodu yapıştırıp kaydettikten sonra tabloyu kapatıp yeniden açın. <b>Ayarlar</b> sekmesine iki kutu eklenir. Kutular telefondaki Google E-Tablolar uygulamasında da çalışır.</p>
     <ul>
-      <li><b>Başvuruları sıfırla:</b> Bütün eğitmen ve katılımcı başvuruları önce <b>Yedek</b> ile başlayan sekmelere kopyalanır, sonra silinir. Odalar ve ayarlar değişmez.</li>
-      <li><b>Başvuruları geri getir:</b> Son sıfırlamada silinen başvurular geri gelir. Sıfırlamadan sonra gelen başvurular da kalır. Aynı kişi iki kez başvurduysa ilk başvurusu kalır, diğeri <b>Silinen başvurular</b> sekmesine taşınır.</li>
+      <li><b>Başvuruları sıfırla:</b> Bütün eğitmen ve katılımcı başvuruları önce <b>Yedek</b> ile başlayan sekmelere kopyalanır, sonra silinir. Odalar ve ayarlar değişmez. Sitede başvuruların sıfırdan başladığını ve yeniden başvurmak gerektiğini bildiren bir duyuru çıkar.</li>
+      <li><b>Başvuruları geri getir:</b> Son sıfırlamada silinen başvurular geri gelir, sitedeki duyuru kalkar. Sıfırlamadan sonra gelen başvurular da kalır. Aynı kişi iki kez başvurduysa ilk başvurusu kalır, diğeri <b>Silinen başvurular</b> sekmesine taşınır.</li>
     </ul>
     <p>İşlem bitince kutu kendiliğinden boşalır ve sonuç yanındaki hücreye yazılır. Geri getirebilmek için <b>Yedek</b> sekmelerini silmeyin, adlarını değiştirmeyin.</p>
   </section>
@@ -68,7 +68,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=21", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=22", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

@@ -518,6 +518,12 @@ async function loadRooms() {
     const sent = active.find(room => room.deadline !== undefined);
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
     updateCountdown();
+    // Başvurular sıfırlandıysa önceden başvuranlar uyarılır.
+    const restarted = active.find(room => room.restartedAt)?.restartedAt;
+    $("#restart").hidden = !restarted;
+    if (restarted) $("#restart").textContent = "Başvurular " + new Date(restarted + "T12:00:00Z")
+      .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "UTC"})
+      + " günü sıfırdan başladı. Daha önce başvurduysanız yeniden başvurmanız gerekir.";
     $("#checkButton").hidden = !active.some(room => room.checkByMail);
     const byId = new Map(active.map(item => [item.id, item]));
     let merged = catalog.map(item => {
