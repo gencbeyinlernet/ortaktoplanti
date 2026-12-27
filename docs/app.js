@@ -2,6 +2,8 @@ const $ = selector => document.querySelector(selector);
 const live = Boolean(settings.scriptUrl || (settings.url && settings.key));
 const dialog = $("#room");
 const form = $("#application");
+// aydinlatma.html içindeki metin tarihi. Metin değişince ikisi birlikte güncellenir.
+const consentText = "2026-12-27";
 // Kartlar, konu seçilse de seçilmese de Türkçe alfabeye göre dizilir.
 const alphabetical = list => [...list].sort((a, b) => a.title.localeCompare(b.title, "tr"));
 let rooms = alphabetical(catalog);
@@ -31,17 +33,22 @@ async function rpc(name, data = {}) {
 async function requestData(name, data, signal) {
  if (settings.scriptUrl) {
    let result;
-   try {
-     const response = await fetch(settings.scriptUrl, {
-       method: "POST",
-       headers: {"Content-Type": "text/plain;charset=utf-8"},
-       body: JSON.stringify({action: name, ...data}),
-       credentials: "omit", signal
-     });
-     if (!response.ok) throw Error(response.statusText);
-     result = await response.json();
-   } catch {
-     throw Error("Başvuru sistemine ulaşılamadı. Lütfen sayfayı yenileyin.");
+   // Aynı anda çok kişi başvurunca betik "meşgul" der ve kayıt yapmaz. Kısa aralıklarla yeniden dene.
+   for (let attempt = 0; ; attempt++) {
+     try {
+       const response = await fetch(settings.scriptUrl, {
+         method: "POST",
+         headers: {"Content-Type": "text/plain;charset=utf-8"},
+         body: JSON.stringify({action: name, ...data}),
+         credentials: "omit", signal
+       });
+       if (!response.ok) throw Error(response.statusText);
+       result = await response.json();
+     } catch {
+       throw Error("Başvuru sistemine ulaşılamadı. Lütfen sayfayı yenileyin.");
+     }
+     if (attempt >= 3 || !result.error?.startsWith("Sistem meşgul")) break;
+     await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
    }
    if (result.error) throw Object.assign(Error(result.error), {code: result.code, refused: true});
    return result.data;
@@ -74,6 +81,10 @@ const dateText = value => new Date(value).toLocaleString("tr-TR", {
   day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
 });
 const deadlineText = () => dateText(deadline);
+let opensAt = settings.opensAt ? Date.parse(settings.opensAt) : null;
+const upcoming = () => opensAt !== null && Date.now() < opensAt;
+// Başlangıç saatini bekleyen oda, yöneticinin kapattığı odadan ayrı gösterilir.
+const closedText = room => room.soon ? "Yakında açılacak" : "Başvuru kapalı";
 
 // Başvuru kodları yalnızca bu tarayıcıda, oda koduna göre saklanır.
 let codes = {};
@@ -183,7 +194,7 @@ function renderRanking() {
     const remaining = Math.max(0, capacity - room.memberCount);
     const availability = remaining ? remaining + " yer kaldı" : room.waitlist ? "Yedek liste açık" : "Kontenjan doldu";
     if (hasCounts(room)) content.append(node("em", memberText(room) + " · " + room.teacherCount + " eğitmen"));
-    content.append(node("em", room.open ? availability : "Başvuru kapalı"));
+    content.append(node("em", room.open ? availability : closedText(room)));
     const total = node("strong", hasCounts(room) ? rankValue(room, rankBy) : "–");
     total.append(node("em", rankLabels[rankBy]));
     button.append(thumbnail, content, total);
@@ -370,7 +381,7 @@ function renderCapacity(element, room) {
   progress.hidden = !known;
   if (known) progress.value = Math.min(room.memberCount, capacity);
   const status = view.querySelector(".available");
-  if (room.open === false) status.textContent = "Başvuru kapalı";
+  if (room.open === false) status.textContent = closedText(room);
   else if (known && !full) status.textContent = remaining + " yer kaldı";
   else if (known) status.textContent = !room.waitlist ? "Kontenjan doldu"
     : reserves(room) ? reserves(room) + " yedek" : "Yedek liste açık";
@@ -388,7 +399,7 @@ function updateCard(room) {
   badge.hidden = room.open === undefined && !applied;
   badge.classList.toggle("open", Boolean(room.open || applied));
   if (applied) badge.textContent = "Başvurunuz var";
-  else if (!room.open) badge.textContent = "Başvuru kapalı";
+  else if (!room.open) badge.textContent = closedText(room);
   else if (isFull(room) && room.waitlist) badge.textContent = "Yedek başvuru";
   else badge.textContent = isFull(room) || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
@@ -507,6 +518,23 @@ $("#clear").onclick = () => {
   $("#query").focus();
 };
 
+// Başvurular sıfırlandıysa önceden başvuranlar uyarılır.
+let restarted;
+function updateRestart() {
+  $("#restart").hidden = !restarted;
+  if (restarted && upcoming()) $("#restart").textContent = "Başvurular " + dateText(opensAt).replace(/ (?=\d\d:)/, " saat ")
+    + " itibarıyla sıfırdan başlayacak. Daha önce başvurduysanız yeniden başvurmanız gerekecek.";
+  else if (restarted) $("#restart").textContent = "Başvurular " + new Date(restarted + "T12:00:00Z")
+    .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "UTC"})
+    + " günü sıfırdan başladı. Daha önce başvurduysanız yeniden başvurmanız gerekir.";
+}
+
+// Yeni betik başlangıcı bekleyen odayı kendisi bildirir. Eski betikte config.js içindeki saat geçerlidir.
+function openState(room) {
+  const waiting = room.soon ?? (room.open !== false && upcoming());
+  return {soon: waiting, open: room.open !== false && !waiting && !expired()};
+}
+
 async function loadRooms() {
   loadError = "";
   if (!live) return;
@@ -517,24 +545,22 @@ async function loadRooms() {
     // Tablodaki tarih config.js içindekinin yerine geçer. Eski betik tarih göndermez.
     const sent = active.find(room => room.deadline !== undefined);
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
+    const start = active.find(room => room.opensAt !== undefined);
+    if (start) opensAt = start.opensAt ? Date.parse(start.opensAt) : null;
     updateCountdown();
-    // Başvurular sıfırlandıysa önceden başvuranlar uyarılır.
-    const restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
-    $("#restart").hidden = !restarted;
-    if (restarted) $("#restart").textContent = "Başvurular " + new Date(restarted + "T12:00:00Z")
-      .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "UTC"})
-      + " günü sıfırdan başladı. Daha önce başvurduysanız yeniden başvurmanız gerekir.";
+    restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
+    updateRestart();
     $("#checkButton").hidden = !active.some(room => room.checkByMail);
     const byId = new Map(active.map(item => [item.id, item]));
     let merged = catalog.map(item => {
       const match = byId.get(item.id);
       if (!match) return {...item, open: false};
       byId.delete(item.id);
-      return { ...item, ...match, open: match.open !== false && !expired() };
+      return { ...item, ...match, ...openState(match) };
     });
     // Tabloda sonradan açılan odalar da önceki sürümde olduğu gibi listelenir.
     for (const item of byId.values()) {
-      merged.push({ ...item, category: "Teknoloji", open: item.open !== false && !expired(), art: 2 });
+      merged.push({ ...item, category: "Teknoloji", ...openState(item), art: 2 });
     }
     merged = alphabetical(merged);
     lastUpdate = new Date();
@@ -567,6 +593,8 @@ async function loadRooms() {
 
 async function refreshRooms() {
   if (document.hidden || refreshing || !live || pendingCounts) return;
+  // Başlangıç beklenirken sayılar değişmez. Betiği açılış anına kadar yorma.
+  if (upcoming() && lastUpdate && Date.now() - lastUpdate < 300000) return;
   refreshing = true;
   try {
     if (dialog.open) {
@@ -667,6 +695,8 @@ function updateFields() {
   else if (blocked) $("#pending").textContent = "İlk eğitmen kaydolduğunda katılımcı başvuruları açılacak. Eğitim vermek için Eğitmen’i seçin.";
   else $("#pending").textContent = "Bu odada henüz eğitmen yok. Eğitmen seçmeden başvurabilirsiniz.";
   $("#sameTime").hidden = Boolean(editing);
+  $("#consent").hidden = $("#consent").disabled = Boolean(editing);
+  $("#publicConsent").hidden = $("#publicConsent input").disabled = !teacher;
   $("#result").textContent = "";
 }
 
@@ -1088,9 +1118,10 @@ async function openRoom(room, submittedRole) {
   if (currentRoom !== session) return;
   const active = rooms.find(item => item.id === room.id);
   const applications = active?.memberCount + active?.teacherCount;
-  if (loadError || !active || (!active.open && !(active.hasCodes && applications))) {
+  if (loadError || !active || (!active.open && (active.soon || !(active.hasCodes && applications)))) {
     $("#state").textContent = loadError ||
-      (expired() ? "Başvurular kapandı." : "Bu oda için başvurular henüz açık değil.");
+      (active?.soon && opensAt ? "Başvurular " + dateText(opensAt).replace(/ (?=\d\d:)/, " saat ") + " itibarıyla başlayacak."
+        : expired() ? "Başvurular kapandı." : "Bu oda için başvurular henüz açık değil.");
     $("#retry").hidden = !loadError;
     if (active) renderCapacity($("#roomCapacity"), active);
     return;
@@ -1297,6 +1328,8 @@ form.onsubmit = async event => {
       }, () => {});
       return;
     }
+    // Kutular işaretlenmeden form gönderilmez. Tabloya hangi tarihli metnin onaylandığı yazılır.
+    application.consent = consentText;
     if (file) application.picture = await profilePhoto(file);
     if (teacher && room.teacherContent) application.content = $("#content").value;
     if (!teacher && legacyCounts) {
@@ -1347,26 +1380,42 @@ form.onsubmit = async event => {
 
 // Geri sayım. Süre dolunca sayfa yenilenmeden başvurular kapanır.
 let countdownEnded = false;
+let waitingStart = upcoming();
 function updateCountdown() {
+  const soon = upcoming();
+  if (waitingStart && !soon) {
+    // Başlangıç saati gelince sayfa yenilenmeden başvurular açılır.
+    for (const room of rooms) {
+      if (!room.soon) continue;
+      Object.assign(room, {soon: false, open: !expired()});
+      updateCard(room);
+    }
+    renderRanking();
+    updateRestart();
+    if (dialog.open && currentRoom && !currentRoom.submitting) openRoom(currentRoom.room);
+  }
+  waitingStart = soon;
+  const target = soon ? opensAt : deadline;
   const box = $("#countdown");
-  box.hidden = deadline === null;
+  box.hidden = target === null;
   const line = $("#remaining");
-  line.hidden = deadline === null || currentRoom?.room.open === false;
-  if (deadline === null) return;
-  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  line.hidden = target === null || (currentRoom?.room.open === false && !currentRoom.room.soon);
+  if (target === null) return;
+  const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
   const parts = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   $("#countdownBoxes").hidden = !left;
-  $("#countdownTitle").textContent = left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
-  $("#countdownDate").textContent = left ? "Son başvuru: " + deadlineText()
+  $("#countdownTitle").textContent = soon ? "Başvuruların başlamasına" : left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
+  $("#countdownDate").textContent = soon ? "Başlangıç: " + dateText(opensAt) : left ? "Son başvuru: " + deadlineText()
     : "Başvurduysanız eğitim bağlantısı için odanızı açın.";
   $("#countdownBoxes").querySelectorAll("b").forEach((unit, i) => {
     unit.textContent = String(parts[i]).padStart(2, "0");
   });
   const [days, hours, minutes] = parts;
+  const until = soon ? "Başvuruların başlamasına " : "Başvuruların kapanmasına ";
   let text = "Başvurular kapandı";
-  if (days) text = "Başvuruların kapanmasına " + days + " gün " + hours + " saat";
-  else if (left >= 60) text = "Başvuruların kapanmasına " + hours + " saat " + minutes + " dakika";
-  else if (left) text = "Başvuruların kapanmasına 1 dakikadan az";
+  if (days) text = until + days + " gün " + hours + " saat";
+  else if (left >= 60) text = until + hours + " saat " + minutes + " dakika";
+  else if (left) text = until + "1 dakikadan az";
   if (line.lastChild.textContent !== text) line.lastChild.textContent = text;
 
   if (left) {

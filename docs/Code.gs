@@ -8,8 +8,8 @@ const basliklar = {
 // Bu sütunlar eski tablolara sona eklenir. Yerleri başlıklarından bulunur.
 const ekBaslik = {
   'Odalar': ['Eğitim bağlantısı'],
-  'Eğitmenler': ['Başvuru kodu', 'Eğitim içeriği'],
-  'Katılımcılar': ['Başvuru kodu', 'Katılım durumu', 'Son onay']
+  'Eğitmenler': ['Başvuru kodu', 'Eğitim içeriği', 'Veri onayı'],
+  'Katılımcılar': ['Başvuru kodu', 'Katılım durumu', 'Son onay', 'Veri onayı']
 };
 // Katılım durumları. İlk başvuran KONTENJAN kadar kişi asil, sonrakiler yedektir.
 const ASIL = 'Asil';
@@ -18,7 +18,7 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '7';
+const TABLO_SURUMU = '8';
 // Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
   [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
@@ -58,6 +58,7 @@ const ILK_ODALAR = [
   ['ot-siber', 'Siber Güvenlik Temelleri']
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
+const ILK_BASLANGIC = '2026-12-27T20:00:00+03:00';
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 // Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
 const SIFIRLA = 'Başvuruları sıfırla';
@@ -142,6 +143,12 @@ function ayarlariKur_(kitap) {
     ayarlar.setColumnWidth(3, 620);
   }
   const adlar = ayarlar.getRange(1, 1, ayarlar.getLastRow(), 1).getDisplayValues().map(r => r[0]);
+  if (!adlar.includes('Başvuru başlangıcı')) {
+    const no = ayarlar.getLastRow() + 1;
+    ayarlar.getRange(no, 1, 1, 3).setValues([['Başvuru başlangıcı', new Date(ILK_BASLANGIC),
+      'Açık odalar bu tarihe kadar başvuru almaz, sitede geri sayım görünür. Hemen başlatmak için hücreyi boş bırakın.']]);
+    ayarlar.getRange(no, 2).setNumberFormat('dd.MM.yyyy HH:mm');
+  }
   for (const ad of Object.keys(kutular)) {
     if (adlar.includes(ad)) continue;
     const no = ayarlar.getLastRow() + 1;
@@ -351,6 +358,12 @@ function sonBasvuru_(kitap) {
   return new Date(deger.getTime() + (saatsiz ? 86399000 : 0));
 }
 
+// Başvuruların başlayacağı zaman. Hücre boşsa veya tarih değilse odalar beklemez.
+function baslangic_(kitap) {
+  const deger = ayar_(kitap, 'Başvuru başlangıcı');
+  return zaman_(deger) ? deger : null;
+}
+
 function onaySaati_(kitap) {
   const saat = Number(ayar_(kitap, 'Onay süresi (saat)'));
   return saat > 0 ? saat : 24;
@@ -499,12 +512,13 @@ function odayaGore_(sayfa, sutun) {
   return gruplar;
 }
 
-function odalar_(kitap, son) {
+function odalar_(kitap, son, basla) {
   const sayfa = sayfa_(kitap, 'Odalar');
   const satirlar = satirlar_(sayfa);
   if (!satirlar.length) return [];
   const acik = sayfa.getRange(2, 4, satirlar.length, 1).getValues();
   const sureBitti = Boolean(son) && Date.now() >= son.getTime();
+  const bekliyor = Boolean(basla) && Date.now() < basla.getTime();
   const kodlar = new Set();
   const odalar = [];
   satirlar.forEach(([kod, baslik, takvim], i) => {
@@ -513,9 +527,10 @@ function odalar_(kitap, son) {
     // Aynı kod iki kez yazılırsa ilk satır geçerlidir. Bütün site durmaz.
     if (kodlar.has(id)) return;
     kodlar.add(id);
+    const acilabilir = !sureBitti && acik[i][0] === true && Boolean(baslik.trim());
     odalar.push({
       id, no: i + 2, title: baslik.trim(), schedule: takvim,
-      open: !sureBitti && acik[i][0] === true && Boolean(baslik.trim())
+      open: acilabilir && !bekliyor, soon: acilabilir && bekliyor
     });
   });
   return odalar;
@@ -572,8 +587,9 @@ function islem_(istek, kilitle) {
   const kitap = SpreadsheetApp.openById(ayarlar.getProperty('TABLO'));
   if (ayarlar.getProperty('TABLO_SURUMU') !== TABLO_SURUMU) tabloyuGuncelle_(kitap);
   const son = sonBasvuru_(kitap);
-  const odalar = odalar_(kitap, son);
-  if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds, son);
+  const basla = baslangic_(kitap);
+  const odalar = odalar_(kitap, son, basla);
+  if (istek.action === 'room_list') return odaListesi_(kitap, odalar, istek.catalogIds, son, basla);
   if (istek.action === 'teacher_list') {
     // Yalnızca herkese açık alanları döndür.
     const liste = satirlar_(sayfa_(kitap, 'Eğitmenler')).filter(r => r[1]);
@@ -589,7 +605,8 @@ function islem_(istek, kilitle) {
   if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance'].includes(istek.action)) {
     return basvurum_(kitap, oda, istek, kilitle);
   }
-  if (!oda.open) return {error: 'Bu oda başvurulara kapalı.'};
+  if (!oda.open) return {error: oda.soon ? 'Başvurular henüz başlamadı. Başlangıç: '
+    + Utilities.formatDate(basla, kitap.getSpreadsheetTimeZone(), 'dd.MM.yyyy HH:mm') : 'Bu oda başvurulara kapalı.'};
 
   const egitmenSayfasi = sayfa_(kitap, 'Eğitmenler');
   const katilimciSayfasi = sayfa_(kitap, 'Katılımcılar');
@@ -611,6 +628,11 @@ function islem_(istek, kilitle) {
   const liste = egitmenMi ? egitmenler : katilimcilar;
   // Yanıtı yolda kaybolan başvuru yeniden gönderilirse ikinci kayıt açma.
   if (liste.some(r => r.kod === kod)) return {data: {code: kod}};
+  // Kişi hangi tarihli aydınlatma metnini onayladıysa tabloya o yazılır.
+  if (typeof istek.consent !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(istek.consent)) {
+    return {error: 'Onay kutuları eksik. Sayfayı yenileyip kutuları işaretleyerek yeniden başvurun.'};
+  }
+  const onay = 'Onayladı, metin tarihi ' + istek.consent.split('-').reverse().join('.');
   const kisi = kisi_(kitap, istek);
   if (kisi.error) return kisi;
   if (egitmenMi) {
@@ -624,14 +646,14 @@ function islem_(istek, kilitle) {
     if (!icerik) return ICERIK_HATASI;
     const sayim = '=COUNTIF(\'Katılımcılar\'!F:F;INDIRECT("A"&ROW()))';
     basvuruEkle_(egitmenSayfasi, [Utilities.getUuid(), oda.id, kisi.ad, kisi.posta, ders, sayim, new Date(), resim],
-      {'Başvuru kodu': kod, 'Eğitim içeriği': icerik});
+      {'Başvuru kodu': kod, 'Eğitim içeriği': icerik, 'Veri onayı': onay});
   } else {
     const tercih = tercih_(istek.choice, egitmenler);
     if (!tercih) return {code: 'CHOOSE_TEACHER', error: 'Bu odadan bir eğitmen seçin.'};
     // doPost bu sayımı ve kaydı aynı kilit altında tutar.
     const dolu = katilimcilar.filter(r => r.durum !== KATILMIYOR && r.durum !== SURESI_DOLDU).length;
     basvuruEkle_(katilimciSayfasi, [new Date(), oda.id, kisi.ad, kisi.posta].concat(tercih),
-      {'Başvuru kodu': kod, 'Katılım durumu': dolu < KONTENJAN ? ASIL : YEDEK});
+      {'Başvuru kodu': kod, 'Katılım durumu': dolu < KONTENJAN ? ASIL : YEDEK, 'Veri onayı': onay});
   }
   SpreadsheetApp.flush();
   return {data: {code: kod}};
@@ -670,7 +692,7 @@ function basvurum_(kitap, oda, istek, kilitle) {
   const bulunamadi = {code: 'NOT_FOUND', error: 'Bu odada bu kodla bir başvuru bulunamadı.'};
   const kod = kod_(istek.code);
   if (!kod) return bulunamadi;
-  const link = oda.open ? '' : baglanti_(kitap, oda);
+  const link = oda.open || oda.soon ? '' : baglanti_(kitap, oda);
   const sure = onaySaati_(kitap) * 3600000;
   const sayfa = sayfa_(kitap, 'Katılımcılar');
   const sirali = () => siraliKatilimcilar_(sayfa, oda.id, Boolean(link), sure, kilitle);
@@ -765,12 +787,12 @@ function basvurum_(kitap, oda, istek, kilitle) {
   }};
 }
 
-function odaListesi_(kitap, odalar, katalog, son) {
+function odaListesi_(kitap, odalar, katalog, son, basla) {
   const katilim = odayaGore_(sayfa_(kitap, 'Katılımcılar'), 6);
   const egitim = odayaGore_(sayfa_(kitap, 'Eğitmenler'), 3);
   // Başvuru almış odalar kapandıktan sonra da adı ve tarihiyle listelenir.
-  const liste = odalar.filter(o => o.open || katilim.has(o.id) || egitim.has(o.id))
-    .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open}));
+  const liste = odalar.filter(o => o.open || o.soon || katilim.has(o.id) || egitim.has(o.id))
+    .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open, soon: o.soon}));
   // Kapalı katalog odaları için yalnızca toplamları göster.
   if (Array.isArray(katalog)) {
     const listelenen = new Set(liste.map(o => o.id));
@@ -791,6 +813,7 @@ function odaListesi_(kitap, odalar, katalog, son) {
     checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
     confirmHours,
     restartedAt,
+    opensAt: basla ? basla.toISOString() : null,
     deadline: son ? son.toISOString() : null,
     memberCount: (katilim.get(oda.id) || []).length,
     teacherCount: (egitim.get(oda.id) || []).length,
