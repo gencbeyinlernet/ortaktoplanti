@@ -171,6 +171,13 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
 .timeBoxes b { display: block; font: 600 clamp(1.9rem,2.7vw,2.35rem)/1.15 Source,serif; color: #ffdc9f; font-variant-numeric: tabular-nums lining-nums }
 .intro #countdownDate { font-size: .92rem; font-weight: 650; color: #f2f6f9 }
 .intro #restart { max-width: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff1c; font-size: .84rem; line-height: 1.55; color: #b9c8d4 }
+.intro #teachersNow { max-width: none; width: 100%; margin: 14px 0 0; padding: 11px 14px; border-radius: 12px; font-size: .9rem; font-weight: 650; line-height: 1.5; color: #dffaf4; background: #3fdca61f; border: 1px solid #3fdca657 }
+#teachBox { margin: 0 0 26px; padding: 18px 18px 12px; border: 1px solid #146a6733; border-radius: 16px; background: #eef7f4 }
+#soon #teachBox strong { display: flex; align-items: center; gap: 10px; font-size: 1rem; line-height: 1.4 }
+#soon #teachBox strong i { line-height: 1; font-size: 1.35rem; color: #146a67 }
+#room #teachBox p { margin: 6px 0 14px; font-size: .9rem; color: var(--muted) }
+#teachBox .primary { width: 100% }
+#teachBox .textButton { display: block; margin: 6px auto 0 }
 #room #soon h3 { margin-bottom: 8px }
 #soon #soonDate { margin: 0; font: 600 1.18rem/1.4 Source,Georgia,serif; color: #8a5a14 }
 #soon .timeBoxes { margin: 22px 0 26px }
@@ -749,7 +756,7 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .brand img { width: 49px; height: 49px }
   nav > a { display: none }
   .intro p { font-size: .96rem }
-  .eyebrow { font-size: .66rem }
+  .eyebrow { font-size: .72rem }
   .toolbar h2 { font-size: 2rem }
   .guideHeader { flex-direction: column; text-align: center }
   .guideHeader .eyebrow { justify-content: center }
@@ -794,9 +801,9 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 @media (max-width:700px) {
   .bar { flex-wrap: wrap; padding: 14px 0 10px; gap: 9px }
   .brand { margin: auto }
-  nav { width: 100%; justify-content: space-around; font-size: .8rem; gap: 6px }
-  nav a, nav button, #filters button { display: grid; place-content: center; min-height: 44px }
-  nav > a { display: block }
+  nav { width: 100%; justify-content: space-around; font-size: .84rem; gap: 6px }
+  nav a, nav button, #filters button { display: grid; place-content: center; min-width: 44px; min-height: 44px }
+  nav > a { display: grid }
   #helpButton { border: none; padding: 6px 0; gap: 5px }
   #helpButton span { display: none }
   .hero .wrap { display: flex; flex-direction: column-reverse; align-items: center }
@@ -859,10 +866,10 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   nav > a:first-child span, #calendarButton span { display: none }
   .toolbar .search { margin: 0 }
   #rankBy:has([data-key=topTeachers]:not([hidden])) { grid-template-columns: 1fr 1fr }
-  #rankBy button { font-size: .7rem }
+  #rankBy button { font-size: .76rem }
   #rankBy strong { font-size: 1.12rem }
   #ranking button { grid-template-columns: 24px 44px 1fr auto; gap: 8px; font-size: .8rem }
-  #ranking em { font-size: .69rem }
+  #ranking em { font-size: .76rem }
   #ranking strong { font-size: 1rem }
   .search { width: 100%; margin-top: 17px }
   .search input { font-size: 1rem }
@@ -880,11 +887,11 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .cover { aspect-ratio: 1.6 }
   .card { aspect-ratio: .74 }
   .card .cover::before, .card .cover canvas { width: 128% }
-  .card small { margin: 56% 12px 3px; font-size: .62rem }
+  .card small { margin: 56% 12px 3px; font-size: .69rem; letter-spacing: .08em }
   .card h3 { margin: 0 12px 8px; font-size: .92rem }
   .cardStats { margin: 0 12px 12px }
-  .card .counts { font-size: .72rem }
-  .badge { top: 7px; left: 7px; padding: 2px 7px; gap: 4px; font-size: .64rem }
+  .card .counts { font-size: .76rem }
+  .badge { top: 7px; left: 7px; padding: 3px 8px; gap: 5px; font-size: .72rem }
   .badge::before { width: 6px; height: 6px }
 }
 @media (max-width:380px) {
@@ -892,6 +899,11 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   #ranking button { grid-template-columns: 24px 1fr auto }
   #ranking .cover { display: none }
   .toolbar .popularButton i { display: none }
+  #countdownTitle::before { display: none }
+}
+/* iPhone, 16 pikselden küçük yazılı kutuya dokununca sayfayı yakınlaştırır. */
+@media (pointer:coarse) {
+  .registration textarea, .search input { font-size: 1rem }
 }
 @media (prefers-reduced-motion: reduce) {
   .card:hover, .card:hover .cover::before { transform: none }

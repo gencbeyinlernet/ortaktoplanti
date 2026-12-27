@@ -18,7 +18,7 @@ const BEKLIYOR = 'Onay bekliyor';
 const ONAYLADI = 'Onayladı';
 const KATILMIYOR = 'Katılmayacak';
 const SURESI_DOLDU = 'Süresi doldu';
-const TABLO_SURUMU = '8';
+const TABLO_SURUMU = '9';
 // Tablo sürüme güncellenirken bir kez eklenip başvuruya açılır. Sonra yalnızca Odalar sekmesinden yönetilir.
 const YENI_ODALAR = [
   [4, 'ot-arduino', 'Herkese Açık Arduino Eğitimi'],
@@ -59,6 +59,8 @@ const ILK_ODALAR = [
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
 const ILK_BASLANGIC = '2026-12-28T10:00:00+03:00';
+const ESKI_BASLANGIC = '2026-12-27T20:00:00+03:00';
+const BASLANGIC_NOTU = 'Katılımcılar bu tarihe kadar başvuramaz, sitede geri sayım görünür. Eğitmenler açık odalara beklemeden başvurur. Hemen başlatmak için hücreyi boş bırakın.';
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 // Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
 const SIFIRLA = 'Başvuruları sıfırla';
@@ -146,8 +148,14 @@ function ayarlariKur_(kitap) {
   if (!adlar.includes('Başvuru başlangıcı')) {
     const no = ayarlar.getLastRow() + 1;
     ayarlar.getRange(no, 1, 1, 3).setValues([['Başvuru başlangıcı', new Date(ILK_BASLANGIC),
-      'Açık odalar bu tarihe kadar başvuru almaz, sitede geri sayım görünür. Hemen başlatmak için hücreyi boş bırakın.']]);
+      BASLANGIC_NOTU]]);
     ayarlar.getRange(no, 2).setNumberFormat('dd.MM.yyyy HH:mm');
+  } else {
+    // İlk yazılan saat elle değiştirilmediyse yeni saate geçilir.
+    const no = adlar.indexOf('Başvuru başlangıcı') + 1;
+    const hucre = ayarlar.getRange(no, 2);
+    if (zaman_(hucre.getValue()) === Date.parse(ESKI_BASLANGIC)) hucre.setValue(new Date(ILK_BASLANGIC));
+    ayarlar.getRange(no, 3).setValue(BASLANGIC_NOTU);
   }
   for (const ad of Object.keys(kutular)) {
     if (adlar.includes(ad)) continue;
@@ -361,7 +369,11 @@ function sonBasvuru_(kitap) {
 // Başvuruların başlayacağı zaman. Hücre boşsa veya tarih değilse odalar beklemez.
 function baslangic_(kitap) {
   const deger = ayar_(kitap, 'Başvuru başlangıcı');
-  return zaman_(deger) ? deger : null;
+  if (zaman_(deger)) return deger;
+  // Tablo yazılan tarihi metin saydıysa başvurular yanlışlıkla hemen açılmaz.
+  const [, gun, ay, yil, saat = 0, dakika = 0] =
+    /^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})(?:\s+(\d{1,2})[.:](\d{2}))?$/.exec(String(deger).trim()) || [];
+  return gun ? new Date(Date.UTC(yil, ay - 1, gun, saat - 3, dakika)) : null;
 }
 
 function onaySaati_(kitap) {
@@ -530,7 +542,8 @@ function odalar_(kitap, son, basla) {
     const acilabilir = !sureBitti && acik[i][0] === true && Boolean(baslik.trim());
     odalar.push({
       id, no: i + 2, title: baslik.trim(), schedule: takvim,
-      open: acilabilir && !bekliyor, soon: acilabilir && bekliyor
+      // Başlangıç saatine kadar oda yalnızca eğitmen başvurusu alır.
+      open: acilabilir, teacherOnly: acilabilir && bekliyor
     });
   });
   return odalar;
@@ -605,8 +618,7 @@ function islem_(istek, kilitle) {
   if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance'].includes(istek.action)) {
     return basvurum_(kitap, oda, istek, kilitle);
   }
-  if (!oda.open) return {error: oda.soon ? 'Başvurular henüz başlamadı. Başlangıç: '
-    + Utilities.formatDate(basla, kitap.getSpreadsheetTimeZone(), 'dd.MM.yyyy HH:mm') : 'Bu oda başvurulara kapalı.'};
+  if (!oda.open) return {error: 'Bu oda başvurulara kapalı.'};
 
   const egitmenSayfasi = sayfa_(kitap, 'Eğitmenler');
   const katilimciSayfasi = sayfa_(kitap, 'Katılımcılar');
@@ -622,6 +634,8 @@ function islem_(istek, kilitle) {
   if (istek.action !== 'apply_room') return {error: 'Geçersiz işlem.'};
 
   const egitmenMi = istek.choice === null;
+  if (!egitmenMi && oda.teacherOnly) return {error: 'Katılımcı başvuruları henüz başlamadı. Başlangıç: '
+    + Utilities.formatDate(basla, kitap.getSpreadsheetTimeZone(), 'dd.MM.yyyy HH:mm')};
   const tur = egitmenMi ? 'E' : 'K';
   let kod = kod_(istek.code);
   if (kod[0] !== tur) kod = yeniKod_(tur);
@@ -692,7 +706,7 @@ function basvurum_(kitap, oda, istek, kilitle) {
   const bulunamadi = {code: 'NOT_FOUND', error: 'Bu odada bu kodla bir başvuru bulunamadı.'};
   const kod = kod_(istek.code);
   if (!kod) return bulunamadi;
-  const link = oda.open || oda.soon ? '' : baglanti_(kitap, oda);
+  const link = oda.open ? '' : baglanti_(kitap, oda);
   const sure = onaySaati_(kitap) * 3600000;
   const sayfa = sayfa_(kitap, 'Katılımcılar');
   const sirali = () => siraliKatilimcilar_(sayfa, oda.id, Boolean(link), sure, kilitle);
@@ -791,8 +805,8 @@ function odaListesi_(kitap, odalar, katalog, son, basla) {
   const katilim = odayaGore_(sayfa_(kitap, 'Katılımcılar'), 6);
   const egitim = odayaGore_(sayfa_(kitap, 'Eğitmenler'), 3);
   // Başvuru almış odalar kapandıktan sonra da adı ve tarihiyle listelenir.
-  const liste = odalar.filter(o => o.open || o.soon || katilim.has(o.id) || egitim.has(o.id))
-    .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open, soon: o.soon}));
+  const liste = odalar.filter(o => o.open || katilim.has(o.id) || egitim.has(o.id))
+    .map(o => ({id: o.id, title: o.title || undefined, schedule: o.schedule, open: o.open, teacherOnly: o.teacherOnly}));
   // Kapalı katalog odaları için yalnızca toplamları göster.
   if (Array.isArray(katalog)) {
     const listelenen = new Set(liste.map(o => o.id));

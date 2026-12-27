@@ -84,6 +84,7 @@ const deadlineText = () => dateText(deadline);
 let opensAt = settings.opensAt ? Date.parse(settings.opensAt) : null;
 const upcoming = () => opensAt !== null && Date.now() < opensAt;
 // Başlangıç saatini bekleyen oda, yöneticinin kapattığı odadan ayrı gösterilir.
+const teachersOnly = () => rooms.some(room => room.teacherOnly);
 const closedText = room => room.soon ? "Yakında açılacak" : "Başvuru kapalı";
 
 // Başvuru kodları yalnızca bu tarayıcıda, oda koduna göre saklanır.
@@ -180,7 +181,7 @@ function renderRanking() {
     status.textContent = "Geçici sıralama · " + progress + warning + (pending ? " Sayım sürüyor…" : "");
   } else if (!known.length) status.textContent = "Başvuruya açık oda bulunamadı.";
   else status.textContent = (legacyCounts ? "Açık odalar · " : "") +
-    lastUpdate.toLocaleTimeString("tr-TR") + " · 30 saniyede bir yenilenir";
+    lastUpdate.toLocaleTimeString("tr-TR") + (upcoming() ? " · 5 dakikada bir yenilenir" : " · 30 saniyede bir yenilenir");
 
   const focused = ranking.querySelector("button:focus")?.dataset.id;
   ranking.replaceChildren();
@@ -194,7 +195,7 @@ function renderRanking() {
     const remaining = Math.max(0, capacity - room.memberCount);
     const availability = remaining ? remaining + " yer kaldı" : room.waitlist ? "Yedek liste açık" : "Kontenjan doldu";
     if (hasCounts(room)) content.append(node("em", memberText(room) + " · " + room.teacherCount + " eğitmen"));
-    content.append(node("em", room.open ? availability : closedText(room)));
+    content.append(node("em", !room.open ? closedText(room) : room.teacherOnly ? "Eğitmen alımı açık" : availability));
     const total = node("strong", hasCounts(room) ? rankValue(room, rankBy) : "–");
     total.append(node("em", rankLabels[rankBy]));
     button.append(thumbnail, content, total);
@@ -382,6 +383,7 @@ function renderCapacity(element, room) {
   if (known) progress.value = Math.min(room.memberCount, capacity);
   const status = view.querySelector(".available");
   if (room.open === false) status.textContent = closedText(room);
+  else if (room.teacherOnly) status.textContent = "Eğitmen alımı açık";
   else if (known && !full) status.textContent = remaining + " yer kaldı";
   else if (known) status.textContent = !room.waitlist ? "Kontenjan doldu"
     : reserves(room) ? reserves(room) + " yedek" : "Yedek liste açık";
@@ -401,6 +403,7 @@ function updateCard(room) {
   badge.classList.toggle("soon", Boolean(room.soon && !applied));
   if (applied) badge.textContent = "Başvurunuz var";
   else if (!room.open) badge.textContent = closedText(room);
+  else if (room.teacherOnly) badge.textContent = "Eğitmen alımı";
   else if (isFull(room) && room.waitlist) badge.textContent = "Yedek başvuru";
   else badge.textContent = isFull(room) || (room.teacherCount === 0 && needsTeacher(room)) ? "Eğitmen alımı" : "Başvuru açık";
 }
@@ -532,11 +535,13 @@ function updateRestart() {
     : "Başvurular " + start + " günü sıfırdan başladı. Bu tarihten önce başvurduysanız yeniden başvurmanız gerekir.";
 }
 
-// Yeni betik başlangıcı bekleyen odayı kendisi bildirir. Eski betikte config.js içindeki saat geçerlidir.
+// Yeni betik, başlangıç saatine kadar odanın yalnızca eğitmen başvurusu aldığını bildirir.
+// Önceki betiklerde oda o saate kadar herkese kapalı görünür.
 function openState(room) {
+  if (room.teacherOnly) return {soon: false, open: !expired(), teacherOnly: upcoming()};
   const allowed = room.open !== false || room.soon === true;
   const soon = allowed && (room.soon === true || upcoming());
-  return {soon, open: allowed && !soon && !expired()};
+  return {soon, open: allowed && !soon && !expired(), teacherOnly: false};
 }
 
 async function loadRooms() {
@@ -588,6 +593,7 @@ async function loadRooms() {
       return;
     }
     rooms = merged;
+    updateCountdown();
   } catch (error) {
     loadError = error.message;
     return;
@@ -598,7 +604,7 @@ async function loadRooms() {
 
 async function refreshRooms() {
   if (document.hidden || refreshing || !live || pendingCounts) return;
-  // Başlangıç beklenirken sayılar değişmez. Betiği açılış anına kadar yorma.
+  // Başlangıç beklenirken sayılar az değişir. Betiği açılış anına kadar yorma.
   if (upcoming() && lastUpdate && Date.now() - lastUpdate < 300000) return;
   refreshing = true;
   try {
@@ -678,8 +684,13 @@ $(".rolePicker").onchange = updateGuide;
 window.addEventListener("pageshow", updateGuide);
 
 function updateFields() {
+  // Katılımcı başvuruları başlayana kadar form yalnızca eğitmen içindir.
+  if (currentRoom.room.teacherOnly && !currentRoom.editing) form.elements.role.value = "teacher";
   const teacher = form.elements.role.value === "teacher";
   const editing = currentRoom.editing;
+  const waiting = currentRoom.room.teacherOnly;
+  $("#roleOptions").hidden = Boolean(editing || waiting);
+  $("#formTitle").textContent = editing ? "Başvurunuzu düzenleyin" : waiting ? "Eğitmen olarak başvur" : "Odaya başvur";
   const full = !editing && isFull(currentRoom.room);
   const waitlist = full && currentRoom.room.waitlist;
   const noTeacher = !currentRoom.room.teacherCount;
@@ -751,8 +762,6 @@ function showForm(session, application) {
   resetPhoto();
   for (const control of form.elements) control.disabled = false;
   form.elements.role.value = application ? "member" : $('input[name="path"]:checked').value;
-  $("#roleOptions").hidden = Boolean(application);
-  $("#formTitle").textContent = application ? "Başvurunuzu düzenleyin" : "Odaya başvur";
   $("#cancelEdit").hidden = !application;
   if (application) {
     $("#fullname").value = application.name;
@@ -1163,7 +1172,7 @@ async function openRoom(room, submittedRole) {
       showPanel(session, "codeForm");
     } else if (!submittedRole) {
       showForm(session);
-      showPanel(session, active.hasCodes ? "rules" : "application");
+      showPanel(session, active.teacherOnly ? "soon" : active.hasCodes ? "rules" : "application");
     }
   } catch (error) {
     if (currentRoom !== session || submittedRole) return;
@@ -1173,11 +1182,12 @@ async function openRoom(room, submittedRole) {
 }
 
 $("#start").onclick = () => showPanel(currentRoom, "application", true);
-$("#haveCode").onclick = () => {
+$("#teach").onclick = () => showPanel(currentRoom, "rules", true);
+$("#haveCode").onclick = $("#soonCode").onclick = () => {
   showCodeForm(currentRoom);
   showPanel(currentRoom, "codeForm", true);
 };
-$("#codeBack").onclick = () => showPanel(currentRoom, "rules", true);
+$("#codeBack").onclick = () => showPanel(currentRoom, currentRoom.room.teacherOnly ? "soon" : "rules", true);
 $("#cancelEdit").onclick = () => showPanel(currentRoom, "mine", true);
 $("#edit").onclick = () => {
   showForm(currentRoom, currentRoom.application);
@@ -1397,13 +1407,19 @@ function updateCountdown() {
   if (waitingStart && !soon) {
     // Başlangıç saati gelince sayfa yenilenmeden başvurular açılır.
     for (const room of rooms) {
-      if (!room.soon) continue;
-      Object.assign(room, {soon: false, open: !expired()});
+      if (!room.soon && !room.teacherOnly) continue;
+      Object.assign(room, {soon: false, teacherOnly: false, open: !expired()});
       updateCard(room);
     }
     renderRanking();
     updateRestart();
-    if (dialog.open && currentRoom && !currentRoom.submitting) openRoom(currentRoom.room);
+    if (dialog.open && currentRoom && !currentRoom.submitting) {
+      currentRoom.room.teacherOnly = false;
+      renderCapacity($("#roomCapacity"), currentRoom.room);
+      // Eğitmenin doldurduğu form silinmez, yalnızca başvuru türü seçimi açılır.
+      if (["outcome", "soon"].includes(currentRoom.panel)) openRoom(currentRoom.room);
+      else if (currentRoom.panel !== "mine") updateFields();
+    }
   }
   waitingStart = soon;
   const target = soon ? opensAt : deadline;
@@ -1415,11 +1431,14 @@ function updateCountdown() {
   const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
   const parts = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
   $("#countdownBoxes").hidden = !left;
-  $("#countdownTitle").textContent = soon ? "Başvuruların başlamasına" : left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
+  const early = soon && teachersOnly();
+  $("#teachersNow").hidden = $("#teachBox").hidden = !early;
+  $("#prepare").hidden = early;
+  $("#countdownTitle").textContent = early ? "Katılımcı başvurularının başlamasına" : soon ? "Başvuruların başlamasına" : left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
   $("#countdownDate").textContent = soon ? "Başlangıç: " + dateText(opensAt) : left ? "Son başvuru: " + deadlineText()
     : "Başvurduysanız eğitim bağlantısı için odanızı açın.";
   if (soon) $("#soonDate").textContent = dateText(opensAt);
-  $("#soonTitle").textContent = left < 3600 ? "Başvurular birazdan açılıyor" : "Başvurular açılıyor";
+  $("#soonTitle").textContent = (early ? "Katılımcı başvuruları" : "Başvurular") + (left < 3600 ? " birazdan açılıyor" : " açılıyor");
   for (const boxes of document.querySelectorAll(".timeBoxes")) {
     boxes.querySelectorAll("b").forEach((unit, i) => {
       const value = String(parts[i]).padStart(2, "0");
@@ -1429,7 +1448,7 @@ function updateCountdown() {
     });
   }
   const [days, hours, minutes] = parts;
-  const until = soon ? "Başvuruların başlamasına " : "Başvuruların kapanmasına ";
+  const until = early ? "Katılımcı başvurularına " : soon ? "Başvuruların başlamasına " : "Başvuruların kapanmasına ";
   let text = "Başvurular kapandı";
   if (days) text = until + days + " gün " + hours + " saat";
   else if (left >= 60) text = until + hours + " saat " + minutes + " dakika";
