@@ -398,6 +398,7 @@ function updateCard(room) {
   const applied = room.hasCodes && codes[room.id];
   badge.hidden = room.open === undefined && !applied;
   badge.classList.toggle("open", Boolean(room.open || applied));
+  badge.classList.toggle("soon", Boolean(room.soon && !applied));
   if (applied) badge.textContent = "Başvurunuz var";
   else if (!room.open) badge.textContent = closedText(room);
   else if (isFull(room) && room.waitlist) badge.textContent = "Yedek başvuru";
@@ -522,17 +523,20 @@ $("#clear").onclick = () => {
 let restarted;
 function updateRestart() {
   $("#restart").hidden = !restarted;
-  if (restarted && upcoming()) $("#restart").textContent = "Başvurular " + dateText(opensAt).replace(/ (?=\d\d:)/, " saat ")
-    + " itibarıyla sıfırdan başlayacak. Daha önce başvurduysanız yeniden başvurmanız gerekecek.";
-  else if (restarted) $("#restart").textContent = "Başvurular " + new Date(restarted + "T12:00:00Z")
-    .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "UTC"})
-    + " günü sıfırdan başladı. Daha önce başvurduysanız yeniden başvurmanız gerekir.";
+  if (!restarted) return;
+  // Sıfırlama başlangıçtan sonra yapıldıysa sıfırlama günü yazılır.
+  const start = new Date(Math.max(opensAt || 0, Date.parse(restarted + "T00:00:00+03:00")))
+    .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "Europe/Istanbul"});
+  $("#restart").textContent = upcoming()
+    ? "Başvurular sıfırdan başlıyor. Daha önce başvurduysanız yeniden başvurmanız gerekecek."
+    : "Başvurular " + start + " günü sıfırdan başladı. Bu tarihten önce başvurduysanız yeniden başvurmanız gerekir.";
 }
 
 // Yeni betik başlangıcı bekleyen odayı kendisi bildirir. Eski betikte config.js içindeki saat geçerlidir.
 function openState(room) {
-  const waiting = room.soon ?? (room.open !== false && upcoming());
-  return {soon: waiting, open: room.open !== false && !waiting && !expired()};
+  const allowed = room.open !== false || room.soon === true;
+  const soon = allowed && (room.soon === true || upcoming());
+  return {soon, open: allowed && !soon && !expired()};
 }
 
 async function loadRooms() {
@@ -546,7 +550,8 @@ async function loadRooms() {
     const sent = active.find(room => room.deadline !== undefined);
     if (sent) deadline = sent.deadline ? Date.parse(sent.deadline) : null;
     const start = active.find(room => room.opensAt !== undefined);
-    if (start) opensAt = start.opensAt ? Date.parse(start.opensAt) : null;
+    // Tablodaki ilk saat değiştirilmediyse config.js içindeki saat geçerli kalır.
+    if (start && start.opensAt !== settings.replacedOpensAt) opensAt = start.opensAt ? Date.parse(start.opensAt) : null;
     updateCountdown();
     restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
     updateRestart();
@@ -721,7 +726,7 @@ $("#photo").onchange = () => {
 // Sağ bölümde aynı anda tek ekran görünür.
 function showPanel(session, name, focus) {
   session.panel = name;
-  for (const id of ["outcome", "rules", "application", "codeForm", "mine"]) $("#" + id).hidden = id !== name;
+  for (const id of ["outcome", "soon", "rules", "application", "codeForm", "mine"]) $("#" + id).hidden = id !== name;
   if (!focus) return;
   $("#" + name + " h3").focus({preventScroll: true});
   $(".registration").scrollIntoView({block: "nearest"});
@@ -1118,10 +1123,15 @@ async function openRoom(room, submittedRole) {
   if (currentRoom !== session) return;
   const active = rooms.find(item => item.id === room.id);
   const applications = active?.memberCount + active?.teacherCount;
-  if (loadError || !active || (!active.open && (active.soon || !(active.hasCodes && applications)))) {
+  if (!loadError && active?.soon) {
+    renderCapacity($("#roomCapacity"), active);
+    updateCountdown();
+    showPanel(session, "soon");
+    return;
+  }
+  if (loadError || !active || (!active.open && !(active.hasCodes && applications))) {
     $("#state").textContent = loadError ||
-      (active?.soon && opensAt ? "Başvurular " + dateText(opensAt).replace(/ (?=\d\d:)/, " saat ") + " itibarıyla başlayacak."
-        : expired() ? "Başvurular kapandı." : "Bu oda için başvurular henüz açık değil.");
+      (expired() ? "Başvurular kapandı." : "Bu oda için başvurular henüz açık değil.");
     $("#retry").hidden = !loadError;
     if (active) renderCapacity($("#roomCapacity"), active);
     return;
@@ -1379,6 +1389,7 @@ form.onsubmit = async event => {
 };
 
 // Geri sayım. Süre dolunca sayfa yenilenmeden başvurular kapanır.
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let countdownEnded = false;
 let waitingStart = upcoming();
 function updateCountdown() {
@@ -1399,7 +1410,7 @@ function updateCountdown() {
   const box = $("#countdown");
   box.hidden = target === null;
   const line = $("#remaining");
-  line.hidden = target === null || (currentRoom?.room.open === false && !currentRoom.room.soon);
+  line.hidden = target === null || currentRoom?.room.open === false;
   if (target === null) return;
   const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
   const parts = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
@@ -1407,9 +1418,16 @@ function updateCountdown() {
   $("#countdownTitle").textContent = soon ? "Başvuruların başlamasına" : left ? "Başvuruların kapanmasına" : "Başvurular kapandı";
   $("#countdownDate").textContent = soon ? "Başlangıç: " + dateText(opensAt) : left ? "Son başvuru: " + deadlineText()
     : "Başvurduysanız eğitim bağlantısı için odanızı açın.";
-  $("#countdownBoxes").querySelectorAll("b").forEach((unit, i) => {
-    unit.textContent = String(parts[i]).padStart(2, "0");
-  });
+  if (soon) $("#soonDate").textContent = dateText(opensAt);
+  $("#soonTitle").textContent = left < 3600 ? "Başvurular birazdan açılıyor" : "Başvurular açılıyor";
+  for (const boxes of document.querySelectorAll(".timeBoxes")) {
+    boxes.querySelectorAll("b").forEach((unit, i) => {
+      const value = String(parts[i]).padStart(2, "0");
+      if (unit.textContent === value) return;
+      unit.textContent = value;
+      if (!calmMotion.matches) unit.animate([{opacity: .3, transform: "translateY(-.18em)"}, {opacity: 1, transform: "none"}], {duration: 280, easing: "ease-out"});
+    });
+  }
   const [days, hours, minutes] = parts;
   const until = soon ? "Başvuruların başlamasına " : "Başvuruların kapanmasına ";
   let text = "Başvurular kapandı";

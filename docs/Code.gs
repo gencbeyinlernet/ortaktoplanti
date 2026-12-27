@@ -58,7 +58,7 @@ const ILK_ODALAR = [
   ['ot-siber', 'Siber Güvenlik Temelleri']
 ];
 // Ayarlar sekmesi ilk oluşturulurken yazılır. Sonra tarih yalnızca o sekmeden değişir.
-const ILK_BASLANGIC = '2026-12-27T20:00:00+03:00';
+const ILK_BASLANGIC = '2026-12-28T10:00:00+03:00';
 const ILK_SON_BASVURU = '2027-01-02T23:59:00+03:00';
 // Ayarlar sekmesindeki kutular. İşaretlenince çalışır, telefondaki E-Tablolar uygulamasında da kullanılır.
 const SIFIRLA = 'Başvuruları sıfırla';

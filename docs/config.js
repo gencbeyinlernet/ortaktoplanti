@@ -1,6 +1,8 @@
 window.settings = {
   // Başvuruların başlangıcı. Google betiği güncellendiyse tablodaki Ayarlar sekmesi geçerlidir.
-  opensAt: "2026-12-27T20:00:00+03:00",
+  opensAt: "2026-12-28T10:00:00+03:00",
+  // Tabloya ilk yazılan saat buysa değiştirilmemiş demektir, yukarıdaki saat geçerli olur.
+  replacedOpensAt: "2026-12-27T17:00:00.000Z",
   // Geri sayım. Google betiği güncellendiyse tablodaki Ayarlar sekmesi geçerlidir.
   deadline: "2027-01-02T23:59:00+03:00",
   // Başvurular yeni tabloda bu gün sıfırdan başladı. Site, önceden başvuranları uyarır.
