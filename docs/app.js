@@ -880,6 +880,11 @@ function showApplication(session, application, title) {
     state = rank;
     hint = "Asil listede yer açılırsa sıra size gelir ve katılımınızı bu sayfadan onaylarsınız." +
       (application.linkShared ? " Bu sayfayı düzenli olarak kontrol edin." : "");
+  } else if (member && !room.teacherCount) {
+    // Eğitmeni olmayan odada bağlantı günü için söz verilmez.
+    state = "Odada henüz eğitmen yok";
+    hint = room.open ? (deadline ? "Son başvuru: " + deadlineText() + ". " : "") + "Eğitmen katılınca başvurunuzu düzenleyip seçebilirsiniz. Eğitim bağlantısı o zaman bu sayfada paylaşılır."
+      : "Başvurular kapandı. Eğitmen bulunursa eğitim bağlantısını bu sayfada görürsünüz.";
   } else if (!room.open) {
     state = "Eğitim bağlantısı bekleniyor";
     hint = (leader ? "Eğitimi " + leader + " verecek." : "Başvurular kapandı.") + (confirmNote || " Bağlantı eklendiğinde eğitime buradan katılacaksınız.");
@@ -907,7 +912,7 @@ function showApplication(session, application, title) {
   $("#confirmNo").hidden = !application.linkShared || !["called", "confirmed", "reserve"].includes(status);
   $("#joinSoon").hidden = Boolean(link) || status === "expired" || status === "declined" || application.canShareLink === true;
   $("#joinSoon span").textContent = status === "called" ? "Onaylayınca eğitim bağlantısı burada açılacak"
-    : linkDay ? "Bağlantı " + linkDay + " burada" : "Eğitim bağlantısı burada yer alacaktır";
+    : linkDay && room.teacherCount ? "Bağlantı " + linkDay + " burada" : "Eğitim bağlantısı burada yer alacaktır";
   // Bağlantıyı yalnızca eğitimi verecek eğitmen ekler ve değiştirir.
   $("#linkForm").hidden = !application.canShareLink;
   $("#saveLink").textContent = link ? "Bağlantıyı değiştir" : "Bağlantıyı paylaş";
