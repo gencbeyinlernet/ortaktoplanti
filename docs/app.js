@@ -3,7 +3,7 @@ const live = Boolean(settings.scriptUrl || (settings.url && settings.key));
 const dialog = $("#room");
 const form = $("#application");
 // aydinlatma.html içindeki metin tarihi. Metin değişince ikisi birlikte güncellenir.
-const consentText = "2026-12-27";
+const consentText = "2026-12-29";
 // Kartlar, konu seçilse de seçilmese de Türkçe alfabeye göre dizilir.
 const alphabetical = list => [...list].sort((a, b) => a.title.localeCompare(b.title, "tr"));
 let rooms = alphabetical(catalog);
@@ -85,6 +85,7 @@ const dayText = value => new Date(value).toLocaleDateString("tr-TR", {
   day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul"
 });
 let trainingAt = settings.trainingAt ? Date.parse(settings.trainingAt) : null;
+let linkFrom = null;
 const scheduleText = room => room.schedule || (trainingAt ? dateText(trainingAt) : "Eğitim tarihi henüz belirlenmedi.");
 let opensAt = settings.opensAt ? Date.parse(settings.opensAt) : null;
 const upcoming = () => opensAt !== null && Date.now() < opensAt;
@@ -563,7 +564,10 @@ async function loadRooms() {
     // Tablodaki ilk saat değiştirilmediyse config.js içindeki saat geçerli kalır.
     if (start && start.opensAt !== settings.replacedOpensAt) opensAt = start.opensAt ? Date.parse(start.opensAt) : null;
     const training = active.find(room => room.trainingAt !== undefined);
-    if (training) trainingAt = training.trainingAt ? Date.parse(training.trainingAt) : null;
+    if (training) {
+      trainingAt = training.trainingAt ? Date.parse(training.trainingAt) : null;
+      linkFrom = training.linkFrom ? Date.parse(training.linkFrom) : null;
+    }
     updateCountdown();
     restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
     updateRestart();
@@ -796,6 +800,9 @@ function showCodeForm(session) {
     ? "Başvurunuzu görmek veya düzenlemek için size verilen kodu girin."
     : "Bu odaya yeni başvuru alınmıyor. Başvurduysanız eğitim bağlantısını görmek için kodunuzu girin.";
   $("#codeBack").hidden = !open;
+  if (session.room.openByMail) {
+    $("#codeLost").textContent = "Kodunuzu kaybettiyseniz katılımcı başvurunuzu e-postanızla ve adınızla açabilirsiniz. Eğitmenler organizatöre yazmalı.";
+  }
 }
 
 function showApplication(session, application, title) {
@@ -923,9 +930,70 @@ function showApplication(session, application, title) {
     ? "Başvurular kapandığı için bu odaya yeniden başvuramazsınız."
     : member ? "Yeniden başvurursanız listenin sonuna eklenirsiniz."
       : "Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir.");
+  updateDocument(session, application);
   $("#check").hidden = Boolean(link);
   $("#check").textContent = "Durumu kontrol et";
 }
+
+// Kişi katılım belgesini kendi başvurusundan, eğitimden önce de sonra da indirir.
+function updateDocument(session, application) {
+  const room = session.room;
+  const available = application.role === "member" && application.status !== "declined";
+  $("#cert").hidden = !available;
+  if (!available) return;
+  const [ownDate] = /\d{1,2} \p{L}+ \d{4}/u.exec(application.schedule || "") || [];
+  const data = {
+    name: application.name, title: room.title, teacher: application.leader || "",
+    date: ownDate || (trainingAt ? new Date(trainingAt).toLocaleDateString("tr-TR", {
+      day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul"
+    }) : "")
+  };
+  $("#certHint").textContent = "Belgede adınız “" + properName(application.name) + "” olarak yazar." +
+    (room.open ? " Düzeltmek için “Başvurumu düzenle” düğmesine basın." : "") +
+    (!data.teacher && room.open ? " Eğitmenin adı, başvurular kapanınca belgeye eklenir." : "");
+  // Ad veya eğitmen değiştiyse önceki belge ekranda kalmasın.
+  if (session.document && JSON.stringify(session.document) === JSON.stringify(data)) return;
+  session.document = data;
+  clearDocument();
+}
+
+function clearDocument() {
+  for (const element of [$("#certImage"), $("#certPdf"), $("#certJpg")]) {
+    const attribute = element.id === "certImage" ? "src" : "href";
+    if (element.hasAttribute(attribute)) URL.revokeObjectURL(element.getAttribute(attribute));
+    element.removeAttribute(attribute);
+  }
+  $("#certReady").hidden = true;
+  $("#makeCert").hidden = false;
+  $("#certResult").textContent = "";
+}
+
+$("#makeCert").onclick = async () => {
+  const session = currentRoom;
+  const data = session.document;
+  const button = $("#makeCert");
+  button.disabled = true;
+  $("#certResult").textContent = "Belgeniz hazırlanıyor…";
+  let message = "";
+  try {
+    const {image, pdf} = await drawDocument(data);
+    if (currentRoom !== session || session.document !== data) return;
+    const file = "Katılım Belgesi - " + properName(data.name).replace(/[\\/:*?"<>|]/g, "");
+    $("#certImage").src = URL.createObjectURL(image);
+    $("#certImage").alt = properName(data.name) + " adına " + data.title + " katılım belgesi";
+    $("#certPdf").href = URL.createObjectURL(pdf);
+    $("#certPdf").download = file + ".pdf";
+    $("#certJpg").href = URL.createObjectURL(image);
+    $("#certJpg").download = file + ".jpg";
+    $("#certReady").hidden = false;
+    button.hidden = true;
+  } catch (error) {
+    message = error.message;
+  } finally {
+    button.disabled = false;
+    if (currentRoom === session) $("#certResult").textContent = message;
+  }
+};
 
 async function answerAttendance(attending) {
   const session = currentRoom;
@@ -1071,6 +1139,7 @@ function openLookup(mail = "") {
 }
 
 function askDelete(asking) {
+  $("#openForm").hidden = asking || !found.canOpen;
   $("#lookupDelete").hidden = asking;
   $("#lookupConfirm").hidden = !asking;
 }
@@ -1104,10 +1173,39 @@ $("#lookupForm").onsubmit = async event => {
   $("#lookupRoom").textContent = found.title;
   $("#lookupHint").textContent = teacher ? "Adınız, fotoğrafınız ve eğitim içeriğiniz odadan kaldırılır. Sizi seçen katılımcılar odada kalır ve başka bir eğitmen seçebilir."
     : "Sıranızı kaybedersiniz. Yeniden başvurursanız listenin sonuna eklenirsiniz.";
+  const byMail = rooms.some(room => room.openByMail);
+  found.canOpen = byMail && !teacher;
+  $("#openByCode").hidden = !byMail || !teacher;
+  $("#openForm").reset();
+  $("#openResult").textContent = "";
   askDelete(false);
   $("#lookupFound").hidden = false;
   $("#lookupRoom").focus({preventScroll: true});
   $("#lookupFound").scrollIntoView({block: "nearest"});
+};
+// Kodunu kaybeden katılımcı başvurusunu e-postası ve adıyla yeniden açar.
+$("#openForm").onsubmit = async event => {
+  event.preventDefault();
+  const button = $("#openMine");
+  if (!found || button.disabled) return;
+  const {mail} = found;
+  button.disabled = true;
+  $("#openResult").textContent = "Başvurunuz açılıyor…";
+  let message = "";
+  try {
+    const {rid, code} = await rpc("open_application", {mail, person: $("#openName").value.trim()});
+    const room = rooms.find(item => item.id === rid);
+    if (lookup.open && found?.mail === mail && room && code) {
+      saveCode(rid, code);
+      updateCard(room);
+      lookup.close();
+      openRoom(room);
+    }
+  } catch (error) {
+    message = error.message;
+  }
+  button.disabled = false;
+  $("#openResult").textContent = message;
 };
 $("#lookupDelete").onclick = () => {
   askDelete(true);
@@ -1319,6 +1417,7 @@ $("#roleOptions").onchange = updateFields;
 $("#done").onclick = () => dialog.close();
 dialog.onclose = () => {
   currentRoom = null;
+  clearDocument();
   form.reset();
   resetPhoto();
 };
@@ -1470,6 +1569,12 @@ function updateCountdown() {
   $("#trainingDate").hidden = !trainingAt;
   $("#trainingDate b").textContent = trainingAt ? dateText(trainingAt) : "";
   for (const when of document.querySelectorAll(".when")) when.textContent = trainingAt ? ": " + dateText(trainingAt) : "";
+  // Bağlantı günü, eğitimden önceki gündür.
+  const dates = [deadline && dateText(deadline), trainingAt && dayText(linkFrom || trainingAt - 86400000), trainingAt && dateText(trainingAt)];
+  $("#dates").hidden = !dates.every(Boolean);
+  document.querySelectorAll("#dates strong").forEach((date, i) => {
+    if (date.textContent !== dates[i]) date.textContent = dates[i] || "";
+  });
   if (waitingStart && !soon) {
     // Başlangıç saati gelince sayfa yenilenmeden başvurular açılır.
     for (const room of rooms) {

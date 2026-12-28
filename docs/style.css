@@ -290,6 +290,12 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
   transform: rotate(45deg);
 }
 .steps p, .questions p { color: var(--muted); font-size: .92rem; margin-top: 9px }
+#dates { margin: 30px 0 34px; padding: 22px 26px 24px; background: white; border: 1px solid var(--line); border-radius: 20px }
+#dates h3 { font-size: 1.15rem }
+#dates ol { display: grid; grid-template-columns: repeat(3,1fr); gap: 26px; margin: 14px 0 0; padding: 0; list-style: none }
+#dates li { padding-left: 16px; border-left: 3px solid #d9ae69 }
+#dates strong { display: block; color: #0d5c57; font-size: 1.02rem; line-height: 1.4 }
+#dates p { margin-top: 4px; color: var(--muted); font-size: .92rem }
 .guideFooter { justify-content: center; margin: 28px auto }
 .guideFooter .primary { background: var(--ink); color: white }
 .guideFooter .primary:hover { background: #164954 }
@@ -650,6 +656,12 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #contentForm label, #linkForm label { font-size: .86rem; font-weight: 750 }
 #myLink { font-size: 1rem; margin: 8px 0 0; background: white }
 #room #linkForm .hint { margin: 8px 0 0 }
+#cert { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid #c99a4b66; border-radius: 16px; background: #fdfaf3 }
+#cert strong { font-size: .95rem }
+#room #cert .hint { margin: 4px 0 0 }
+#certImage { display: block; width: 100%; margin-top: 14px; border-radius: 8px; box-shadow: 0 4px 18px #0a213526 }
+#cert .primary, #cert .secondary { width: 100%; min-height: 48px; margin-top: 10px; border-radius: 12px }
+#room #certResult:not(:empty) { margin: 10px 0 0; font-size: .87rem; font-weight: 650 }
 #saveContent, #saveLink { width: 100%; height: 48px; margin-top: 10px; border-radius: 12px }
 #room #contentResult, #room #linkResult { margin: 8px 0 0; font-size: .87rem; font-weight: 650 }
 .upload {
@@ -720,6 +732,9 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
 .notice strong { display: block }
 #fields .notice { margin: 18px 0 0 }
 .danger, .danger:hover { color: #a3331d }
+#openForm { margin-top: 14px }
+#openForm .primary { width: 100%; height: 50px; margin-top: 10px; border-radius: 12px }
+#lookup #openResult:not(:empty) { margin-top: 10px; font-size: .87rem; font-weight: 650 }
 #lookupDelete { width: 100% }
 #cancel, #lookupDelete { flex: 1 0 100%; margin-top: 10px; padding: 13px; border: 1px solid #d9a094; border-radius: 12px; text-decoration: none }
 #cancel:hover, #lookupDelete:hover { background: #fdf1ee }
@@ -829,6 +844,8 @@ dialog .passive { width: 100%; min-height: 52px; margin-top: 12px; padding-inlin
   .guide { padding: 34px 0 18px }
   .guide h2 { font-size: clamp(1.65rem,7.5vw,2.1rem) }
   .guideHeader { gap: 20px }
+  #dates { margin: 22px 0 26px; padding: 18px }
+  #dates ol { grid-template-columns: 1fr; gap: 16px }
   .rolePicker label { padding: 8px 14px; font-size: .84rem }
   .steps { --size: clamp(58px,17vw,84px); display: block; margin: 26px 0 0 }
   .steps li {

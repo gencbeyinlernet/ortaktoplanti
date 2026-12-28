@@ -12,6 +12,39 @@
     // GitHub'a ulaşılamazsa bu klasördeki son yüklenen kopya açılır.
     (() => {
       const own = new URL("./", location.href).href;
+      const store = "basvuru-kodlari";
+      const read = text => {
+        try {
+          return JSON.parse(text) || {};
+        } catch {
+          return {};
+        }
+      };
+      let saved = {};
+      try {
+        saved = read(localStorage.getItem(store));
+      } catch {}
+      // Tarayıcı www'lu ve www'suz adresi iki ayrı site sayar. Tek adres kullanılır, başvuru kodları oraya taşınır.
+      if (location.hostname === "gencbeyinler.net") {
+        const next = new URL(location.href);
+        next.hostname = "www.gencbeyinler.net";
+        if (Object.keys(saved).length) next.hash = "basvuru=" + encodeURIComponent(JSON.stringify(saved));
+        location.replace(next);
+        return;
+      }
+      if (location.hash.startsWith("#basvuru=")) {
+        let moved = {};
+        try {
+          moved = read(decodeURIComponent(location.hash.slice(9)));
+        } catch {}
+        for (const [room, code] of Object.entries(moved)) {
+          if (!saved[room] && /^[KE]-[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(code)) saved[room] = code;
+        }
+        try {
+          localStorage.setItem(store, JSON.stringify(saved));
+        } catch {}
+        history.replaceState(null, "", location.pathname + location.search);
+      }
       const get = async (base, file, limit) => {
         const abort = new AbortController();
         const timer = setTimeout(() => abort.abort(), limit);

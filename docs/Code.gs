@@ -721,7 +721,7 @@ function islem_(istek, kilitle) {
     return {data: liste.map(r => ({rid: r[1], id: r[0], name: r[2], photo: r[7]}))};
   }
 
-  if (istek.action === 'find_application' || istek.action === 'delete_application') {
+  if (['find_application', 'open_application', 'delete_application'].includes(istek.action)) {
     return postaylaKontrol_(kitap, odalar, istek, son, egitim, kilitle);
   }
 
@@ -785,8 +785,18 @@ function islem_(istek, kilitle) {
   return {data: {code: kod}};
 }
 
+// "AYŞE NUR ÖRNEK" ile "ayse örnek" aynı kişidir. İlk ad ile soyadı, büyük harf ve Türkçe harf farkına bakmadan karşılaştırır.
+function ayniAd_(yazilan, kayitli) {
+  const sade = ad => {
+    const parcalar = String(ad).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ı/g, 'i')
+      .split(/[^\p{L}]+/u).filter(Boolean);
+    return parcalar.length ? parcalar[0] + ' ' + parcalar[parcalar.length - 1] : '';
+  };
+  return Boolean(sade(kayitli)) && sade(yazilan) === sade(kayitli);
+}
+
 // Kişi kayıtlı e-postasıyla hangi odaya başvurduğunu görür ve başvurusunu siler.
-// Bu yolla kod, bağlantı veya başka bir bilgi verilmez.
+// Kodunu kaybeden katılımcı, adını da doğru yazarsa başvurusunu yeniden açar.
 function postaylaKontrol_(kitap, odalar, istek, son, egitim, kilitle) {
   const posta = metin_(istek.mail, 254).toLowerCase();
   for (const sekme of posta ? ['Eğitmenler', 'Katılımcılar'] : []) {
@@ -799,6 +809,12 @@ function postaylaKontrol_(kitap, odalar, istek, son, egitim, kilitle) {
       if (!bilgi) continue;
       const role = sekme === 'Eğitmenler' ? 'teacher' : 'member';
       if (istek.action === 'find_application') return {data: {rid: oda, title: bilgi.title, role}};
+      if (istek.action === 'open_application') {
+        // Eğitmenlerin adı sitede herkese açıktır. Bağlantıyı başkası ekleyemesin diye onlar yalnızca kodla girer.
+        if (role === 'teacher') return {error: 'Eğitmen başvurusu yalnızca başvuru koduyla açılır. Kodunuzu kaybettiyseniz organizatöre yazın.'};
+        if (!ayniAd_(istek.person, satirlar[i][2])) return {error: 'Ad soyad başvurudakiyle aynı değil. Başvururken yazdığınız gibi yazın.'};
+        return {data: {rid: oda, code: kod_(sayfa.getRange(i + 2, ekSutun_(sayfa, 'Başvuru kodu')).getDisplayValue())}};
+      }
       // Kişi ekranda hangi başvuruyu gördüyse yalnızca o silinir.
       if (oda !== istek.rid || role !== istek.role) continue;
       const kodHucresi = sayfa.getRange(i + 2, ekSutun_(sayfa, 'Başvuru kodu'));
@@ -970,6 +986,7 @@ function odaListesi_(kitap, odalar, katalog, son, basla, egitim) {
     waitlist: true, // Site, 100 kişiden sonra yedek başvuru almayı buna göre açar.
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
     checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
+    openByMail: true, // Site, kodunu kaybeden katılımcıya başvurusunu e-posta ve adıyla açtırır.
     confirmHours,
     restartedAt,
     opensAt: basla ? basla.toISOString() : null,

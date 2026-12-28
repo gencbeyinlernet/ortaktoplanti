@@ -42,7 +42,7 @@ textarea { width:100%; height:160px; font:13px monospace }
       <li>İlk 100 katılımcıdan katılımını onaylaması istenir. Bağlantıyı onaylayan katılımcılar ve odanın eğitmenleri görür.</li>
     </ol>
     <p><b>Ayarlar</b> sekmesindeki <b>Başvuru başlangıcı</b> gelmeden odalar başvuru almaz, sitede geri sayım görünür. Hemen başlatmak için o hücreyi boşaltın. <b>Son başvuru</b> tarihi geçince bütün odalar kendiliğinden kapanır. Süreyi uzatmak için bu tarihi değiştirin. Eğitim bağlantısını önceden eklerseniz onay süresi, oda kapandıktan sonra odanın ilk katılımcısı sayfaya girince başlar.</p>
-    <p>Katılımcılar sekmesindeki <b>Katılım durumu</b> sütununda kimin asil, yedek veya onaylamış olduğunu görürsünüz. Onaylamayan kişinin yeri <b>Son onay</b> zamanı geçince sıradaki yedeğe geçer. Verilen süreyi <b>Ayarlar</b> sekmesindeki <b>Onay süresi (saat)</b> satırından değiştirebilirsiniz. Başvurusunu silen katılımcının veya eğitmenin satırı tablodan da silinir. Eğitmen silinince onu seçen katılımcılar odada kalır. Kodu olmayan kişi hangi odaya başvurduğunu kayıtlı e-postasıyla görür ve başvurusunu silebilir. Bu yolla silinen satır <b>Silinen başvurular</b> sekmesinde saklanır, gerekirse oradan geri alırsınız.</p>
+    <p>Katılımcılar sekmesindeki <b>Katılım durumu</b> sütununda kimin asil, yedek veya onaylamış olduğunu görürsünüz. Onaylamayan kişinin yeri <b>Son onay</b> zamanı geçince sıradaki yedeğe geçer. Verilen süreyi <b>Ayarlar</b> sekmesindeki <b>Onay süresi (saat)</b> satırından değiştirebilirsiniz. Başvurusunu silen katılımcının veya eğitmenin satırı tablodan da silinir. Eğitmen silinince onu seçen katılımcılar odada kalır. Kodu olmayan kişi hangi odaya başvurduğunu kayıtlı e-postasıyla görür ve başvurusunu silebilir. Kodunu kaybeden katılımcı, başvurusunu e-postası ve adıyla yeniden açabilir. Eğitmenler yalnızca kodla girer. Bu yolla silinen satır <b>Silinen başvurular</b> sekmesinde saklanır, gerekirse oradan geri alırsınız.</p>
     <p>Yeni eğitmenler anlatacağı konuları yazmadan başvuramaz. Önceki eğitmenler içeriğini başvuru kodlarıyla odadan ekler. İsterseniz <b>Eğitmenler</b> sekmesindeki <b>Eğitim içeriği</b> sütununa siz de yazabilirsiniz.</p>
     <p>Başvuranların verdiği onay, iki sekmede de <b>Veri onayı</b> sütununa yazılır. Biri bilgilerinin tamamen silinmesini isterse satırını <b>Katılımcılar</b>, <b>Eğitmenler</b>, <b>Silinen başvurular</b> ve <b>Yedek</b> sekmelerinden silin. Eğitimler bitip kayıtlara ihtiyaç kalmayınca tablonun tamamını silin.</p>
     <p>Kodunu kaybeden kişinin kodunu <b>Katılımcılar</b> veya <b>Eğitmenler</b> sekmesindeki <b>Başvuru kodu</b> sütununda bulabilirsiniz. Kodu yalnızca kayıtlı e-posta adresine gönderin.</p>
@@ -71,7 +71,7 @@ textarea { width:100%; height:160px; font:13px monospace }
 const button = document.querySelector("button");
 const statusLine = document.querySelector('[role="status"]');
 const source = document.querySelector("textarea");
-fetch("./Code.gs?v=28", {cache:"no-store"}).then(async response => {
+fetch("./Code.gs?v=29", {cache:"no-store"}).then(async response => {
   const code = await response.text();
   if (!response.ok || !code.includes("function kurulum()")) throw Error();
   source.value = code;

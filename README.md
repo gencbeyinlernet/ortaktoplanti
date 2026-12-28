@@ -1,6 +1,10 @@
 # Ortak Teknoloji Eğitim Odaları
 GitHub Pages, main dalının kökünden docs/ klasörüne yönlendirir.
 
+## Katılım belgesi
+
+Her katılımcı, başvurduğu odadan kendi katılım belgesini PDF veya resim olarak indirir. Belgeyi docs/belge.js kişinin tarayıcısında çizer. Eğitmenin adı, başvurular kapanıp eğitmen kesinleşince belgeye eklenir.
+
 ## Sitenin başka bir adreste yayınlanması
 
 `yukleme/` klasöründeki index.html ve aydinlatma.html, sitenin güncel halini GitHub Pages'ten açar. main dalına gönderilen değişiklik bu adreslerde de kendiliğinden görünür, yeniden dosya yüklemek gerekmez. Yükleme paketi bu iki dosyadan, docs/ klasöründeki dosyalardan ve GitHub'a ulaşılamazsa açılan yedek kopyalardan oluşur: docs/index.html paketin içinde yedek.html, docs/aydinlatma.html ise yedek-aydinlatma.html adını alır.
