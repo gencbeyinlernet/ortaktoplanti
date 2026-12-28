@@ -1,16 +1,12 @@
 # Ortak Teknoloji Eğitim Odaları
 GitHub Pages, main dalının kökünden docs/ klasörüne yönlendirir.
 
-## Sitenin başka bir adreste yayınlanması
-
-`yukleme/` klasöründeki index.html ve aydinlatma.html, sitenin güncel halini GitHub Pages'ten açar. main dalına gönderilen değişiklik bu adreslerde de kendiliğinden görünür, yeniden dosya yüklemek gerekmez. Yükleme paketi bu iki dosyadan, docs/ klasöründeki dosyalardan ve GitHub'a ulaşılamazsa açılan yedek kopyalardan oluşur: docs/index.html paketin içinde yedek.html, docs/aydinlatma.html ise yedek-aydinlatma.html adını alır.
-
 ## Google E-Tablolar ile başvuruları açma
 
 1. Özel e-tabloda Uzantılar → Apps Komut Dosyası menüsünü açın. [Kurulum sayfasındaki adımları izleyin](https://gencbeyinlernet.github.io/ortaktoplanti/docs/kurulum.html).
 2. Dağıtımın /exec ile biten adresini docs/config.js içindeki scriptUrl alanına yazıp main dalına gönderin. Bağlantı ve açık oda yokken başvurular kapalıdır.
 3. [Oda listesini kopyalayın](https://gencbeyinlernet.github.io/ortaktoplanti/docs/odalar.html) ve Odalar sekmesinde örneklerden sonraki ilk boş satıra bir kez yapıştırın. Katalogdaki odalar her zaman görüntülenir. Açık kutusunu işaretlediğinizde başvurular etkinleşir. Yeni ders için benzersiz bir oda kodu ve başlık girin. Kullanılmış kodları değiştirmeyin. Takvim ve Açık sütunları sitede duyuru ve kayıt durumunu belirler.
-4. Ayarlar sekmesindeki Son başvuru tarihinde odalar kapanır ve en çok tercih edilen eğitmen kesinleşir. O eğitmen, Eğitim tarihi satırındaki günden bir gün önce bağlantıyı siteden ekler. İsterseniz odayı Açık kutusundan kendiniz kapatıp Eğitim bağlantısı sütununa adresi siz yazabilirsiniz. Bağlantıyı yalnızca o odaya başvuranlar, başvuru kodlarıyla ve oda kapalıyken görür.
+4. Kontenjan dolunca odanın Açık kutusundaki işareti kaldırın ve Eğitim bağlantısı sütununa toplantı adresini yazın. Bağlantıyı yalnızca o odaya başvuranlar, başvuru kodlarıyla ve oda kapalıyken görür.
 5. Eğitmenler sekmesinde tercih sayılarını görebilirsiniz. Yedek almak için Dosya → İndir → Microsoft Excel (.xlsx) seçin. E-tabloyu ve indirilen dosyayı gizli tutun.
 
 ## Alternatif Supabase kurulumu

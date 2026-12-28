@@ -170,8 +170,6 @@ h1 { font-size: clamp(3.6rem,5.35vw,5rem); margin: 18px 0 20px; line-height: 1.0
 .timeBoxes span + span::before { content: ":"; position: absolute; left: -13px; top: 50%; transform: translateY(-62%); font: 600 1.35rem/1 Source,serif; color: #f3c77fa6 }
 .timeBoxes b { display: block; font: 600 clamp(1.9rem,2.7vw,2.35rem)/1.15 Source,serif; color: #ffdc9f; font-variant-numeric: tabular-nums lining-nums }
 .intro #countdownDate { font-size: .92rem; font-weight: 650; color: #f2f6f9 }
-.intro #trainingDate { max-width: none; margin-top: 4px; font-size: .92rem; font-weight: 650; color: #f2f6f9 }
-#trainingDate b { color: #ffdc9f }
 .intro #restart { max-width: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff1c; font-size: .84rem; line-height: 1.55; color: #b9c8d4 }
 .intro #teachersNow { max-width: none; width: 100%; margin: 14px 0 0; padding: 11px 14px; border-radius: 12px; font-size: .9rem; font-weight: 650; line-height: 1.5; color: #dffaf4; background: #3fdca61f; border: 1px solid #3fdca657 }
 #teachBox { margin: 0 0 26px; padding: 18px 18px 12px; border: 1px solid #146a6733; border-radius: 16px; background: #eef7f4 }
@@ -646,12 +644,9 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #room .note { display: block; margin: 6px 0 0; font-size: .82rem; font-weight: 500; line-height: 1.5; color: var(--muted) }
 #room #choiceNote { margin: 0 0 9px }
 #contentForm { margin-top: 18px }
-#linkForm { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid #146a6733; border-radius: 16px; background: #eef7f4 }
-#contentForm label, #linkForm label { font-size: .86rem; font-weight: 750 }
-#myLink { font-size: 1rem; margin: 8px 0 0; background: white }
-#room #linkForm .hint { margin: 8px 0 0 }
-#saveContent, #saveLink { width: 100%; height: 48px; margin-top: 10px; border-radius: 12px }
-#room #contentResult, #room #linkResult { margin: 8px 0 0; font-size: .87rem; font-weight: 650 }
+#contentForm label { font-size: .86rem; font-weight: 750 }
+#saveContent { width: 100%; height: 48px; margin-top: 10px; border-radius: 12px }
+#room #contentResult { margin: 8px 0 0; font-size: .87rem; font-weight: 650 }
 .upload {
   display: flex;
   align-items: center;
