@@ -533,8 +533,8 @@ let restarted;
 function updateRestart() {
   $("#restart").hidden = !restarted;
   if (!restarted) return;
-  // Sıfırlama başlangıçtan sonra yapıldıysa sıfırlama günü yazılır.
-  const start = new Date(Math.max(opensAt || 0, Date.parse(restarted + "T00:00:00+03:00")))
+  // Eğitmenler katılımcılardan önce başvurdu. Yanlışlıkla yeniden başvurmasınlar diye sıfırlama günü yazılır.
+  const start = new Date(restarted + "T00:00:00+03:00")
     .toLocaleDateString("tr-TR", {day: "numeric", month: "long", timeZone: "Europe/Istanbul"});
   $("#restart").textContent = upcoming()
     ? "Başvurular sıfırdan başlıyor. Daha önce başvurduysanız yeniden başvurmanız gerekecek."
