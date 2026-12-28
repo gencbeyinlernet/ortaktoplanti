@@ -127,6 +127,7 @@ function tabloyuGuncelle_(kitap) {
   basvurulariTasi_(kitap);
   odalariBirlestir_(kitap);
   ciftleriTasi_(kitap);
+  mesajSayfasi_(kitap);
   SpreadsheetApp.flush();
   PropertiesService.getScriptProperties().setProperty('TABLO_SURUMU', TABLO_SURUMU);
 }
@@ -653,11 +654,12 @@ function metin_(deger, sinir) {
 
 // Eğitmenin anlatacağı konular. Satırlar korunur, formül sayılabilecek başlangıçlar temizlenir.
 const ICERIK_HATASI = {error: 'Eğitimde anlatacağınız konuları en az 20, en fazla 600 karakterle yazın.'};
-function icerik_(deger) {
+const icerik_ = deger => uzunMetin_(deger, 20, 600);
+function uzunMetin_(deger, enAz, enCok) {
   if (typeof deger !== 'string') return '';
   const s = deger.replace(/\r\n?/g, '\n').replace(/[\x00-\x09\x0b-\x1f]/g, ' ')
     .replace(/^[ ]*[-*][ ]+/gm, '• ').replace(/\n{3,}/g, '\n\n').replace(/^[\s=+@'\-]+/, '').trim();
-  return s.length < 20 || s.length > 600 ? '' : s;
+  return s.length < enAz || s.length > enCok ? '' : s;
 }
 
 // Odada en çok oylanan eğitmenlerin adları. Eşitlikte hepsi döner, sayılar siteye gönderilmez.
@@ -725,6 +727,8 @@ function islem_(istek, kilitle) {
     return postaylaKontrol_(kitap, odalar, istek, son, egitim, kilitle);
   }
 
+  if (istek.action === 'send_message') return mesajYaz_(kitap, odalar, istek);
+
   const oda = odalar.find(o => o.id === istek.rid);
   if (!oda) return {error: 'Bu oda başvurulara kapalı.'};
   if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance', 'share_link'].includes(istek.action)) {
@@ -783,6 +787,47 @@ function islem_(istek, kilitle) {
   }
   SpreadsheetApp.flush();
   return {data: {code: kod}};
+}
+
+// Siteden organizatöre yazılan mesajlar. Yalnızca bu tabloyu açabilen kişi görür, siteye hiçbiri gönderilmez.
+const MESAJ_BASLIKLARI = ['Zaman', 'Ad soyad', 'E-posta', 'Eğitim', 'Mesaj', 'Yanıtlandı', 'Veri onayı'];
+function mesajSayfasi_(kitap) {
+  let sayfa = kitap.getSheetByName('Mesajlar');
+  if (sayfa) return sayfa;
+  sayfa = kitap.insertSheet('Mesajlar');
+  sayfa.appendRow(MESAJ_BASLIKLARI);
+  sayfa.setFrozenRows(1);
+  sayfa.getRange(1, 1, 1, MESAJ_BASLIKLARI.length).setBackground('#163f42').setFontColor('#ffffff').setFontWeight('bold');
+  sayfa.setColumnWidths(1, MESAJ_BASLIKLARI.length, 180);
+  sayfa.setColumnWidth(5, 520);
+  return sayfa;
+}
+
+function mesajYaz_(kitap, odalar, istek) {
+  const ad = metin_(istek.person, 90);
+  const posta = metin_(istek.mail, 254).toLowerCase();
+  if (ad.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(posta)) return {error: 'Adınızı ve e-posta adresinizi kontrol edin.'};
+  const mesaj = uzunMetin_(istek.text, 10, 1000);
+  if (!mesaj) return {error: 'Mesajınızı en az 10, en fazla 1000 karakterle yazın.'};
+  if (typeof istek.consent !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(istek.consent)) {
+    return {error: 'Onay kutusu eksik. Sayfayı yenileyip yeniden deneyin.'};
+  }
+  const oda = odalar.find(o => o.id === istek.rid);
+  const sayfa = mesajSayfasi_(kitap);
+  const n = sayfa.getLastRow() - 1;
+  const simdi = Date.now();
+  const son = (n > 0 ? sayfa.getRange(2, 1, n, 5).getValues() : []).filter(r => simdi - zaman_(r[0]) < GUN);
+  const kendi = son.filter(r => r[2] === posta);
+  // Yanıtı yolda kaybolan mesaj yeniden gönderilirse ikinci kez yazma.
+  if (kendi.some(r => r[4] === mesaj)) return {data: {sent: true}};
+  if (kendi.length >= 5) return {error: 'Bugün 5 mesaj gönderdiniz. Yeni mesajınızı yarın yazabilirsiniz.'};
+  // Tablo, kötü niyetli toplu gönderimlerle dolmasın.
+  if (son.length >= 500) return {error: 'Bugün çok fazla mesaj geldi. Lütfen yarın yeniden deneyin.'};
+  sayfa.appendRow([new Date(), ad, posta, oda ? oda.title : 'Genel', mesaj, false,
+    'Onayladı, metin tarihi ' + istek.consent.split('-').reverse().join('.')]);
+  sayfa.getRange(sayfa.getLastRow(), 6).insertCheckboxes();
+  SpreadsheetApp.flush();
+  return {data: {sent: true}};
 }
 
 // "AYŞE NUR ÖRNEK" ile "ayse örnek" aynı kişidir. İlk ad ile soyadı, büyük harf ve Türkçe harf farkına bakmadan karşılaştırır.
@@ -986,6 +1031,7 @@ function odaListesi_(kitap, odalar, katalog, son, basla, egitim) {
     waitlist: true, // Site, 100 kişiden sonra yedek başvuru almayı buna göre açar.
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
     checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
+    messages: true, // Site, organizatöre mesaj yazma bölümünü buna göre gösterir.
     openByMail: true, // Site, kodunu kaybeden katılımcıya başvurusunu e-posta ve adıyla açtırır.
     confirmHours,
     restartedAt,
@@ -1033,7 +1079,7 @@ function doPost(e) {
     if (e.postData.contents.length > 35000) return yanit_({error: 'Başvuru çok büyük.'});
     const istek = JSON.parse(e.postData.contents);
     const surum = PropertiesService.getScriptProperties().getProperty('TABLO_SURUMU');
-    if (['apply_room', 'update_application', 'cancel_application', 'delete_application', 'confirm_attendance', 'share_link'].includes(istek.action) || surum !== TABLO_SURUMU) {
+    if (['apply_room', 'update_application', 'cancel_application', 'delete_application', 'confirm_attendance', 'share_link', 'send_message'].includes(istek.action) || surum !== TABLO_SURUMU) {
       kilitle();
     }
     return yanit_(islem_(istek, kilitle));

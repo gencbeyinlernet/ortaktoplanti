@@ -20,7 +20,7 @@ function node(tag, value = "") {
 
 async function rpc(name, data = {}) {
   // Kayıt işlemlerini yarıda kesme. Sonucu belirsiz kalır.
-  if (["apply_room", "update_application", "cancel_application", "confirm_attendance"].includes(name)) return requestData(name, data);
+  if (["apply_room", "update_application", "cancel_application", "confirm_attendance", "send_message"].includes(name)) return requestData(name, data);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -572,6 +572,8 @@ async function loadRooms() {
     restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
     updateRestart();
     $("#checkButton").hidden = !active.some(room => room.checkByMail);
+    const messages = active.some(room => room.messages);
+    for (const element of document.querySelectorAll(".writeRow, .writeButton")) element.hidden = !messages;
     const byId = new Map(active.map(item => [item.id, item]));
     for (const [old, id] of Object.entries(mergedRooms)) {
       // Tablo henüz birleştirilmediyse kalkan oda gösterilmez. Birleştirildiyse başvuru kodu yeni odaya geçer.
@@ -1429,6 +1431,53 @@ dialog.onclose = () => {
 for (const button of document.querySelectorAll(".close")) {
   button.onclick = () => button.closest("dialog").close();
 }
+// Mesaj yalnızca organizatörün tablosuna yazılır, sitede gösterilmez.
+const writeBox = $("#write");
+function openWrite() {
+  const room = dialog.open ? currentRoom?.room.id : lookup.open ? found?.rid : "";
+  const application = dialog.open && currentRoom?.panel === "mine" ? currentRoom.application : null;
+  const general = node("option", "Genel");
+  general.value = "";
+  $("#writeRoom").replaceChildren(general, ...rooms.map(item => {
+    const option = node("option", item.title);
+    option.value = item.id;
+    return option;
+  }));
+  $("#writeRoom").value = room || "";
+  // Başvurusu açık olan kişi adını ve e-postasını yeniden yazmaz.
+  $("#writeName").value ||= application?.name || "";
+  $("#writeMail").value ||= application?.mail || (lookup.open ? found?.mail : "") || "";
+  $("#writeForm").hidden = $("#writeIntro").hidden = false;
+  $("#writeDone").hidden = true;
+  $("#writeResult").textContent = "";
+  writeBox.showModal();
+  writeBox.scrollTop = 0;
+}
+for (const button of document.querySelectorAll(".writeButton")) button.onclick = openWrite;
+$("#writeDone").onclick = () => writeBox.close();
+$("#writeForm").onsubmit = async event => {
+  event.preventDefault();
+  const button = $("#writeSend");
+  if (button.disabled) return;
+  button.disabled = true;
+  $("#writeResult").textContent = "Mesajınız gönderiliyor…";
+  let message = "Mesajınız organizatöre iletildi. Yazdığınız için teşekkür ederiz.";
+  try {
+    await rpc("send_message", {
+      person: $("#writeName").value.trim(), mail: $("#writeMail").value.trim(),
+      rid: $("#writeRoom").value, text: $("#writeText").value, consent: consentText
+    });
+    $("#writeText").value = "";
+    $("#writeConsent").checked = false;
+    $("#writeForm").hidden = $("#writeIntro").hidden = true;
+    $("#writeDone").hidden = false;
+  } catch (error) {
+    message = error.message;
+  }
+  button.disabled = false;
+  $("#writeResult").textContent = message;
+};
+
 async function showCalendar() {
   $("#calendar").showModal();
   const events = $("#events");

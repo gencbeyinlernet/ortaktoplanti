@@ -6,12 +6,12 @@
   <meta name="description" content="Farklı kafalar, ortak fikirler. Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Kafa Kafaya • Ortak Eğitim Çalışma Alanı • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script defer src="config.js?v=7"></script>
   <script defer src="rooms.js?v=6"></script>
   <script defer src="covers.js?v=5"></script>
   <script defer src="belge.js?v=1"></script>
-  <script defer src="app.js?v=26"></script>
+  <script defer src="app.js?v=27"></script>
 </head>
 <body>
   <header>
@@ -169,6 +169,10 @@
             <summary>Eğitim bağlantısını kimler görebilir?</summary>
             <p>Katılımını onaylayan katılımcılar ve o odaya başvuran eğitmenler, eğitimden bir gün önce bağlantı paylaşılınca görebilir. Başka bir cihazdan girerken başvuru kodunuzu yazmanız gerekir. Kodunu kaybeden katılımcı, “Başvurumu kontrol et” düğmesine basıp e-postası ve adıyla başvurusunu yeniden açar. Kodunu kaybeden eğitmen organizatöre yazar.</p>
           </details>
+          <div class="writeRow" hidden>
+            <p>Eğitimlerle ilgili sorunuz mu var? Mesajınızı yalnızca organizatör görür.</p>
+            <button class="secondary writeButton" aria-haspopup="dialog">Organizatöre yaz</button>
+          </div>
         </div>
       </div>
     </section>
@@ -187,7 +191,7 @@
       </div>
     </section>
   </main>
-  <footer><div class="wrap"><span>Türkiye Proje Tabanlı Eğitim Topluluğu<br><strong>Farklı kafalar, ortak fikirler.</strong></span> <span class="footerLinks"><a href="aydinlatma.html">Aydınlatma metni</a> <a href="#odalar">Odalar ↑</a></span></div></footer>
+  <footer><div class="wrap"><span>Türkiye Proje Tabanlı Eğitim Topluluğu<br><strong>Farklı kafalar, ortak fikirler.</strong></span> <span class="footerLinks"><button class="writeButton" aria-haspopup="dialog" hidden>Organizatöre yaz</button> <a href="aydinlatma.html">Aydınlatma metni</a> <a href="#odalar">Odalar ↑</a></span></div></footer>
 
   <template id="capacityTemplate">
     <div class="capacity">
@@ -326,6 +330,7 @@
           <p id="codeResult" role="status"></p>
           <p id="codeLost" class="hint">Kodunuzu kaybettiyseniz organizatöre yazın.</p>
           <button type="button" class="textButton findOld" hidden>Başvurumu e-postamla kontrol et</button>
+          <button type="button" class="textButton writeButton" aria-haspopup="dialog" hidden>Organizatöre yaz</button>
           <button id="codeBack" type="button" class="textButton">Geri dön</button>
         </form>
         <section id="mine" aria-labelledby="mineTitle" hidden>
@@ -376,6 +381,7 @@
           <div class="mineActions">
             <button id="check" class="textButton">Durumu kontrol et</button>
             <button id="confirmNo" class="textButton" hidden>Katılamayacağım</button>
+            <button class="textButton writeButton" aria-haspopup="dialog" hidden>Organizatöre yaz</button>
             <button id="forget" class="textButton">Bu cihazdan kaldır</button>
             <button id="cancel" class="textButton danger" hidden>Başvurumu sil</button>
           </div>
@@ -430,7 +436,7 @@
         <button id="openMine" class="primary">Başvurumu aç</button>
         <p id="openResult" role="status"></p>
       </form>
-      <p id="openByCode" hidden>Eğitmen başvurusu güvenlik için yalnızca başvuru koduyla açılır. Kodunuzu kaybettiyseniz organizatöre yazın.</p>
+      <p id="openByCode" hidden>Eğitmen başvurusu güvenlik için yalnızca başvuru koduyla açılır. Kodunuzu kaybettiyseniz <button type="button" class="textButton writeButton" aria-haspopup="dialog">organizatöre yazın</button>.</p>
       <button id="lookupDelete" class="textButton danger">Başvurumu sil</button>
       <div id="lookupConfirm" class="deleteBox" role="group" aria-labelledby="lookupConfirmTitle" hidden>
         <strong id="lookupConfirmTitle" tabindex="-1">Başvurunuz silinsin mi?</strong>
@@ -439,6 +445,30 @@
         <button id="lookupNo" class="textButton">Hayır, başvurum kalsın</button>
       </div>
     </section>
+  </dialog>
+  <dialog id="write" class="body" aria-labelledby="writeTitle">
+    <button class="close" aria-label="Kapat">×</button>
+    <small>Yalnızca organizatör görür</small>
+    <h2 id="writeTitle" tabindex="-1">Organizatöre yazın</h2>
+    <p id="writeIntro">Eğitimlerle ilgili sorunuzu veya isteğinizi yazın. Mesajınız sitede görünmez. Organizatör gerekirse e-postanızdan size ulaşır.</p>
+    <form id="writeForm">
+      <label>Ad soyad
+        <span class="field"><i aria-hidden="true">&#xEB4D;</i><input id="writeName" placeholder="Adınız ve soyadınız" required minlength="2" maxlength="90" autocomplete="name"></span>
+      </label>
+      <label>E-posta adresi
+        <span class="field"><i aria-hidden="true">&#xEAE5;</i><input id="writeMail" placeholder="ornek@eposta.com" type="email" required maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></span>
+      </label>
+      <label>Hangi eğitim hakkında?
+        <select id="writeRoom"></select>
+      </label>
+      <label>Mesajınız
+        <textarea id="writeText" required minlength="10" maxlength="1000" rows="5" placeholder="Sorunuzu veya isteğinizi yazın"></textarea>
+      </label>
+      <label class="writeConsent"><input id="writeConsent" type="checkbox" required><span><a href="aydinlatma.html" target="_blank" rel="noopener">Aydınlatma metnini</a> okudum. Adımın, e-postamın ve mesajımın Google E-Tablolar’da kaydedilmesine açık rıza veriyorum.</span></label>
+      <button id="writeSend" class="primary">Mesajı gönder</button>
+    </form>
+    <p id="writeResult" role="status"></p>
+    <button id="writeDone" class="primary" hidden>Kapat</button>
   </dialog>
   <dialog id="calendar" class="body" aria-labelledby="calendarTitle">
     <button class="close" aria-label="Kapat">×</button>
