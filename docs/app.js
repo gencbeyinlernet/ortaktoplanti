@@ -81,6 +81,11 @@ const dateText = value => new Date(value).toLocaleString("tr-TR", {
   day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul"
 });
 const deadlineText = () => dateText(deadline);
+const dayText = value => new Date(value).toLocaleDateString("tr-TR", {
+  day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul"
+});
+let trainingAt = settings.trainingAt ? Date.parse(settings.trainingAt) : null;
+const scheduleText = room => room.schedule || (trainingAt ? dateText(trainingAt) : "Eğitim tarihi henüz belirlenmedi.");
 let opensAt = settings.opensAt ? Date.parse(settings.opensAt) : null;
 const upcoming = () => opensAt !== null && Date.now() < opensAt;
 // Başlangıç saatini bekleyen oda, yöneticinin kapattığı odadan ayrı gösterilir.
@@ -557,6 +562,8 @@ async function loadRooms() {
     const start = active.find(room => room.opensAt !== undefined);
     // Tablodaki ilk saat değiştirilmediyse config.js içindeki saat geçerli kalır.
     if (start && start.opensAt !== settings.replacedOpensAt) opensAt = start.opensAt ? Date.parse(start.opensAt) : null;
+    const training = active.find(room => room.trainingAt !== undefined);
+    if (training) trainingAt = training.trainingAt ? Date.parse(training.trainingAt) : null;
     updateCountdown();
     restarted = active.find(room => room.restartedAt)?.restartedAt || settings.restartedAt;
     updateRestart();
@@ -801,7 +808,7 @@ function showApplication(session, application, title) {
   room.schedule = application.schedule;
   updateCard(room);
   renderCapacity($("#roomCapacity"), room);
-  $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  $("#schedule").textContent = scheduleText(room);
 
   updateCountdown();
 
@@ -817,18 +824,37 @@ function showApplication(session, application, title) {
   $("#mineChoice").hidden = !member;
   $("#mineChoice dd").textContent = application.teacherName || (application.teacherLeft ? "Seçtiğiniz eğitmen ayrıldı" : "Henüz seçilmedi");
   const top = application.topTeachers || [];
-  $("#mineTop").hidden = !top.length;
-  $("#mineTop dt").textContent = top.length > 1 ? "En çok oylanan eğitmenler" : "En çok oylanan eğitmen";
-  $("#mineTop dd").textContent = top.join(", ");
+  // Başvurular kapanınca eğitimi kimin vereceği kesinleşir.
+  const leader = application.leader || "";
+  $("#mineTop").hidden = !leader && !top.length;
+  $("#mineTop dt").textContent = leader ? "Eğitimi verecek eğitmen" : top.length > 1 ? "En çok oylanan eğitmenler" : "En çok oylanan eğitmen";
+  $("#mineTop dd").textContent = leader || top.join(", ");
   $("#mineCode").textContent = application.code;
 
   const link = /^https?:\/\//i.test(application.link) ? application.link : "";
   const rank = "Yedek listede " + application.reserveRank + ". sıradasınız";
-  const confirmNote = status ? " Bağlantı paylaşılınca katılımınızı bu sayfadan onaylamanız gerekir." : "";
+  // Eski betik bağlantı gününü göndermez, o zaman gün yazılmaz.
+  const linkFrom = application.linkFrom ? Date.parse(application.linkFrom) : null;
+  const linkDay = linkFrom && Date.now() < linkFrom ? dayText(linkFrom) + " günü" : "";
+  const confirmNote = !status ? "" : linkDay
+    ? " Eğitim bağlantısını " + linkDay + " bu sayfada bulabilirsiniz. Görmek için o gün katılımınızı onaylayın."
+    : " Bağlantı paylaşılınca katılımınızı bu sayfadan onaylamanız gerekir.";
   let state = "Başvurular devam ediyor";
-  let hint = (deadline ? "Son başvuru: " + deadlineText() + "." : "") +
-    (confirmNote || " Başvurular kapandıktan sonra eğitime buradan katılacaksınız.");
-  if (link) {
+  let hint = (deadline ? "Son başvuru: " + deadlineText() + "." : "") + (confirmNote || (linkDay
+    ? " Odada en çok tercih edilen eğitmen siz olursanız eğitim bağlantısını " + linkDay + " bu sayfadan siz paylaşacaksınız."
+    : " Başvurular kapandıktan sonra eğitime buradan katılacaksınız."));
+  if (!member && leader) {
+    state = !application.isLeader ? "Eğitimi " + leader + " verecek" : link ? "Eğitim bağlantınız hazır" : "Eğitimi siz vereceksiniz";
+    if (!application.isLeader) {
+      hint = "Eğitmen, katılımcıların tercihine göre belirlendi. İlginiz için teşekkür ederiz." +
+        (link ? " Dilerseniz eğitime aşağıdaki düğmeden katılabilirsiniz." : "");
+    } else if (link) {
+      hint = "Katılımcılar katılımını onaylayınca bağlantıyı görür. Eğitim saatinde siz de aşağıdaki düğmeden girin.";
+    } else {
+      hint = application.canShareLink ? "Toplantınızı oluşturup eğitim bağlantısını aşağıdan paylaşın. Katılımcılar eğitime bu sayfadan girecek."
+        : "Eğitim bağlantısını " + linkDay + " bu sayfadan siz paylaşacaksınız.";
+    }
+  } else if (link) {
     state = status ? "Katılımınız onaylandı" : "Eğitim bağlantınız hazır";
     hint = "Eğitime aşağıdaki düğmeden katılabilirsiniz. Bağlantıyı lütfen paylaşmayın.";
   } else if (status === "called") {
@@ -849,7 +875,7 @@ function showApplication(session, application, title) {
       (application.linkShared ? " Bu sayfayı düzenli olarak kontrol edin." : "");
   } else if (!room.open) {
     state = "Eğitim bağlantısı bekleniyor";
-    hint = "Başvurular kapandı." + (confirmNote || " Bağlantı eklendiğinde eğitime buradan katılacaksınız.");
+    hint = (leader ? "Eğitimi " + leader + " verecek." : "Başvurular kapandı.") + (confirmNote || " Bağlantı eklendiğinde eğitime buradan katılacaksınız.");
   } else if (application.teacherLeft) {
     state = "Seçtiğiniz eğitmen odadan ayrıldı";
     hint = "Başvurunuz ve sıranız korunuyor. " + (room.teacherCount
@@ -872,9 +898,14 @@ function showApplication(session, application, title) {
   else $("#join").removeAttribute("href");
   $("#confirmYes").hidden = !application.canConfirm;
   $("#confirmNo").hidden = !application.linkShared || !["called", "confirmed", "reserve"].includes(status);
-  $("#joinSoon").hidden = Boolean(link) || status === "expired" || status === "declined";
-  $("#joinSoon span").textContent = status === "called"
-    ? "Onaylayınca eğitim bağlantısı burada açılacak" : "Eğitim bağlantısı burada yer alacaktır";
+  $("#joinSoon").hidden = Boolean(link) || status === "expired" || status === "declined" || application.canShareLink === true;
+  $("#joinSoon span").textContent = status === "called" ? "Onaylayınca eğitim bağlantısı burada açılacak"
+    : linkDay ? "Bağlantı " + linkDay + " burada" : "Eğitim bağlantısı burada yer alacaktır";
+  // Bağlantıyı yalnızca eğitimi verecek eğitmen ekler ve değiştirir.
+  $("#linkForm").hidden = !application.canShareLink;
+  $("#saveLink").textContent = link ? "Bağlantıyı değiştir" : "Bağlantıyı paylaş";
+  if (session.link === undefined || $("#myLink").value === session.link) $("#myLink").value = link;
+  session.link = link;
   $("#edit").hidden = !member || !room.open;
   // Eğitmen içeriğini başvurular açıkken yazar veya değiştirir.
   const content = $("#myContent");
@@ -887,6 +918,7 @@ function showApplication(session, application, title) {
   $("#cancel").hidden = member ? !status : !application.canCancel;
   if ($("#cancel").hidden) $("#cancelBox").hidden = true;
   $("#cancelHint").textContent = (member ? "Sıranızı kaybedersiniz ve bu işlem geri alınamaz. "
+    : application.isLeader ? "Eğitimi vermekten vazgeçmiş olursunuz ve eğitim sıradaki eğitmene geçer. Bu işlem geri alınamaz. "
     : "Adınız, fotoğrafınız ve eğitim içeriğiniz odadan kaldırılır. Bu işlem geri alınamaz. ") + (!room.open
     ? "Başvurular kapandığı için bu odaya yeniden başvuramazsınız."
     : member ? "Yeniden başvurursanız listenin sonuna eklenirsiniz."
@@ -947,6 +979,30 @@ $("#contentForm").onsubmit = async event => {
     }, () => {});
   }
   $("#contentResult").textContent = message;
+};
+
+$("#linkForm").onsubmit = async event => {
+  event.preventDefault();
+  const session = currentRoom;
+  if (session.submitting) return;
+  session.submitting = true;
+  $("#saveLink").disabled = $("#myLink").readOnly = true;
+  $("#linkResult").textContent = "Kaydediliyor…";
+  let message = "Eğitim bağlantısı paylaşıldı. “Eğitime katıl” düğmesine basıp deneyin.";
+  let updated;
+  try {
+    updated = await rpc("share_link", {rid: session.room.id, code: session.application.code, link: $("#myLink").value});
+  } catch (error) {
+    message = error.message;
+  }
+  session.submitting = false;
+  $("#saveLink").disabled = $("#myLink").readOnly = false;
+  if (currentRoom !== session) return;
+  if (updated) {
+    session.link = undefined;
+    showApplication(session, updated);
+  }
+  $("#linkResult").textContent = message;
 };
 
 $("#cancel").onclick = () => {
@@ -1115,20 +1171,20 @@ async function openRoom(room, submittedRole) {
   $("#roster").hidden = true;
   $("#roster").open = false;
   $("#members").replaceChildren();
-  $("#schedule").textContent = room.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  $("#schedule").textContent = scheduleText(room);
   renderCapacity($("#roomCapacity"), room);
   showPanel(session, "outcome");
   $("#nextStep").hidden = $("#successMark").hidden = $("#done").hidden = $("#linkSoon").hidden = !submittedRole;
   $("#state").textContent = submittedRole ? "Başvurunuz alındı." : "Oda bilgileri yükleniyor…";
   if (submittedRole === "teacher") {
-    $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Eğitim tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
+    $("#nextStep").textContent = "Eğitmen başvurunuz kaydedildi. Odada en çok tercih edilen eğitmen siz olursanız eğitim bağlantısını eğitimden bir gün önce bu odadan siz paylaşacaksınız.";
   } else if (submittedRole) {
-    $("#nextStep").textContent = (room.teacherCount ? "Tercihiniz kaydedildi. Eğitim" : "Katılımcı kaydınız yapıldı. Eğitmeni ve eğitim") +
-      " tarihini bu odadan veya Eğitim Takvimi’nden takip edebilirsiniz.";
+    $("#nextStep").textContent = (room.teacherCount ? "Tercihiniz kaydedildi." : "Katılımcı kaydınız yapıldı. Eğitmeni bu odadan takip edebilirsiniz.") +
+      " Eğitim bağlantısını eğitimden bir gün önce bu odada bulabilirsiniz.";
   }
   if (submittedRole && room.hasCodes) $("#nextStep").textContent += " Başvuru kodunuz: " + codes[room.id];
   $("#confirmResult").textContent = "";
-  $("#contentResult").textContent = "";
+  $("#contentResult").textContent = $("#linkResult").textContent = "";
   $("#cancelBox").hidden = true;
   if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
   for (const button of document.querySelectorAll(".findOld")) button.hidden = !room.checkByMail;
@@ -1156,7 +1212,7 @@ async function openRoom(room, submittedRole) {
   for (const button of document.querySelectorAll(".findOld")) button.hidden = !active.checkByMail;
   updateCountdown();
   $("#title").textContent = active.title;
-  $("#schedule").textContent = active.schedule || "Eğitim tarihi henüz belirlenmedi.";
+  $("#schedule").textContent = scheduleText(active);
   renderCapacity($("#roomCapacity"), active);
   const code = active.hasCodes && codes[active.id];
   try {
@@ -1274,11 +1330,11 @@ async function showCalendar() {
   const events = $("#events");
   events.textContent = "Takvim yükleniyor…";
   await loading;
-  const scheduled = rooms.filter(room => room.schedule);
+  const scheduled = rooms.filter(room => room.schedule || trainingAt);
   events.textContent = loadError || (scheduled.length ? "" : "Henüz tarihi kesinleşmiş bir eğitim yok.");
   for (const room of scheduled) {
     const button = node("button", room.title);
-    button.append(node("span", room.schedule));
+    button.append(node("span", scheduleText(room)));
     button.onclick = () => {
       $("#calendar").close();
       openRoom(room);
@@ -1411,6 +1467,9 @@ let countdownEnded = false;
 let waitingStart = upcoming();
 function updateCountdown() {
   const soon = upcoming();
+  $("#trainingDate").hidden = !trainingAt;
+  $("#trainingDate b").textContent = trainingAt ? dateText(trainingAt) : "";
+  for (const when of document.querySelectorAll(".when")) when.textContent = trainingAt ? ": " + dateText(trainingAt) : "";
   if (waitingStart && !soon) {
     // Başlangıç saati gelince sayfa yenilenmeden başvurular açılır.
     for (const room of rooms) {
