@@ -6,12 +6,12 @@
   <meta name="description" content="Farklı kafalar, ortak fikirler. Türkiye Proje Tabanlı Eğitim Topluluğu'nun ücretsiz teknoloji eğitimlerini keşfedin. Eğitmen veya katılımcı olarak başvurun.">
   <title>Kafa Kafaya • Ortak Eğitim Çalışma Alanı • Türkiye Proje Tabanlı Eğitim Topluluğu</title>
   <link rel="icon" href="logo.webp">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
   <script defer src="config.js?v=7"></script>
   <script defer src="rooms.js?v=6"></script>
   <script defer src="covers.js?v=5"></script>
   <script defer src="belge.js?v=1"></script>
-  <script defer src="app.js?v=28"></script>
+  <script defer src="app.js?v=29"></script>
 </head>
 <body>
   <header>
@@ -133,7 +133,7 @@
         <div class="questions">
           <details>
             <summary>Birden fazla odaya başvurabilir miyim?</summary>
-            <p>Hayır. Bütün eğitimler aynı gün ve aynı saatte yapılır. Bir kişi yalnızca bir odaya başvurabilir. Aynı anda hem eğitmen hem katılımcı olamaz.</p>
+            <p>Hayır. Bütün eğitimler aynı gün ve aynı saatte yapılır. Bir kişi yalnızca bir odaya başvurabilir. Aynı anda hem eğitmen hem katılımcı olamaz. Yedek listedeyseniz veya odanızda eğitmen yoksa, başvurunuzu açıp yeri olan başka bir eğitime geçebilirsiniz.</p>
             <p>Odanızı değiştirmek için önce başvurunuzu silin, sonra yeni odaya başvurun. Bu kural katılımcılar ve eğitmenler için aynıdır.</p>
           </details>
           <details>
@@ -259,7 +259,7 @@
             <li><i aria-hidden="true">&#xF34D;</i><div><strong>Eğitmeninizi siz seçersiniz</strong><p>Eğitmenler profil fotoğrafı ve eğitim açıklaması eklemek zorundadır. Bunlara bakıp eğitmeninizi tamamen kendi tercihinize göre seçersiniz. Odada en çok tercih edilen eğitmen eğitimi verir.</p></div></li>
             <li><i aria-hidden="true">&#xEAE2;</i><div><strong>Bilgileriniz paylaşılmaz</strong><p>Yalnızca ad soyad ve e-posta isteriz. Telefon, kimlik numarası veya adres sormayız. Katılımcıların adı ve e-postası sitede gösterilmez.</p></div></li>
             <li><i aria-hidden="true">&#xEAC7;</i><div><strong>Size özel bir kod verilir</strong><p>Başka bir cihazdan girmek için başvuru kodunuzu saklayın. Kodu kimseyle paylaşmayın.</p></div></li>
-            <li><i aria-hidden="true">&#xEBF2;</i><div><strong>İlk 100 kişi asil listeye girer</strong><p>Sonraki başvurular yedek listeye alınır. Yer açılınca sıra yedeklere geçer.</p></div></li>
+            <li><i aria-hidden="true">&#xEBF2;</i><div><strong>İlk 100 kişi asil listeye girer</strong><p>Sonraki başvurular yedek listeye alınır. Yer açılınca sıra yedeklere geçer. Yedektekiler beklemeden, yeri olan başka bir eğitime de geçebilir.</p></div></li>
             <li><i aria-hidden="true">&#xEA70;</i><div><strong>Katılımınızı onaylamanız gerekir</strong><p>Eğitim bağlantısı, eğitimden bir gün önce bu odada paylaşılır. Paylaşılınca en geç <span id="confirmHours">24</span> saat içinde onaylayın. Onaylamazsanız yeriniz yedeğe geçer.</p></div></li>
             <li><i aria-hidden="true">&#xEADE;</i><div><strong>Bağlantıyı yalnızca onaylayanlar görür</strong><p>Eğitime, katılımınızı onayladıktan sonra bu odadan girersiniz. Başvurmayanlar bağlantıyı göremez.</p></div></li>
             <li><i aria-hidden="true">&#xEA5E;</i><div><strong>Katılım belgenizi buradan indirirsiniz</strong><p>Belgede başvururken yazdığınız ad yer alır. Adınızı ve soyadınızı tam yazın.</p></div></li>
@@ -344,6 +344,13 @@
           <button id="joinSoon" class="primary passive" disabled><i aria-hidden="true">&#xEADE;</i> <span></span></button>
           <a id="join" class="primary" target="_blank" rel="noopener noreferrer" hidden>Eğitime katıl <i aria-hidden="true">&#xEADE;</i></a>
           <p id="confirmResult" role="status"></p>
+          <form id="moveForm" hidden>
+            <label for="moveTo">Beklemeden başka bir eğitime geçin</label>
+            <p class="hint" id="moveHint"></p>
+            <select id="moveTo" required></select>
+            <button id="moveButton" class="primary">Bu eğitime geç</button>
+            <p id="moveResult" role="status"></p>
+          </form>
           <form id="linkForm" hidden>
             <label for="myLink">Eğitim bağlantısı</label>
             <input id="myLink" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="3000" placeholder="https://meet.google.com/…">

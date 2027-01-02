@@ -731,8 +731,8 @@ function islem_(istek, kilitle) {
 
   const oda = odalar.find(o => o.id === istek.rid);
   if (!oda) return {error: 'Bu oda başvurulara kapalı.'};
-  if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance', 'share_link'].includes(istek.action)) {
-    return basvurum_(kitap, oda, istek, son, egitim, kilitle);
+  if (['my_application', 'update_application', 'cancel_application', 'confirm_attendance', 'share_link', 'move_application'].includes(istek.action)) {
+    return basvurum_(kitap, odalar, oda, istek, son, egitim, kilitle);
   }
   if (!oda.open) return {error: 'Bu oda başvurulara kapalı.'};
 
@@ -868,14 +868,14 @@ function postaylaKontrol_(kitap, odalar, istek, son, egitim, kilitle) {
       const satir = sayfa.getRange(i + 2, 1, 1, sayfa.getLastColumn()).getValues()[0];
       arsivle_(kitap, [{sekme, satir, oda: 'Kendisi sildi', kaldigiSekme: ''}]);
       SpreadsheetApp.flush();
-      return basvurum_(kitap, bilgi, {action: 'cancel_application', code: kod}, son, egitim, kilitle);
+      return basvurum_(kitap, odalar, bilgi, {action: 'cancel_application', code: kod}, son, egitim, kilitle);
     }
   }
   return {code: 'NOT_FOUND', error: 'Bu e-postayla bir başvuru bulunamadı. Başvururken başka bir e-posta yazmış olabilirsiniz.'};
 }
 
 // Başvuru koduyla yapılan işlemler: görüntüleme, düzenleme, iptal, katılım onayı ve eğitmenin bağlantı eklemesi.
-function basvurum_(kitap, oda, istek, son, egitim, kilitle) {
+function basvurum_(kitap, odalar, oda, istek, son, egitim, kilitle) {
   const bulunamadi = {code: 'NOT_FOUND', error: 'Bu odada bu kodla bir başvuru bulunamadı.'};
   const kod = kod_(istek.code);
   if (!kod) return bulunamadi;
@@ -938,6 +938,20 @@ function basvurum_(kitap, oda, istek, son, egitim, kilitle) {
   }
 
   if (istek.action === 'share_link') return {error: 'Geçersiz işlem.'};
+  if (istek.action === 'move_application') {
+    // Bütün eğitimler aynı saatte olduğu için kişi iki odada birden kalmaz. Satır silinmeden yeni odaya taşınır.
+    if (kayit.durum !== YEDEK && egitmenler.length) {
+      return {code: 'NOT_RESERVE', error: 'Asil listede yeriniz var. Başka bir eğitime yalnızca yedek listedekiler geçebilir.'};
+    }
+    const hedef = odalar.find(o => o.id === istek.to && o.id !== oda.id);
+    if (!hedef || !oda.open || !hedef.open || hedef.teacherOnly) return {code: 'CLOSED', error: 'Bu eğitim başvurulara kapalı.'};
+    const dolu = basvurular_(sayfa, hedef.id).filter(r => r.durum !== KATILMIYOR && r.durum !== SURESI_DOLDU).length;
+    if (dolu >= KONTENJAN) return {code: 'NO_SEAT', error: 'Bu eğitimde yer kalmadı. Başvurunuz ve sıranız değişmedi.'};
+    sayfa.getRange(kayit.no, 1, 1, 6).setValues([[new Date(), hedef.id, kayit[2], kayit[3], 'Tercih yok', '']]);
+    durumlariYaz_(sayfa, [Object.assign(kayit, {durum: ASIL, son: 0})]);
+    SpreadsheetApp.flush();
+    return {data: {rid: hedef.id, code: kod, memberCount: sirali().length}};
+  }
   if (istek.action === 'cancel_application') {
     satirSil_(sayfa, kayit.no);
     SpreadsheetApp.flush();
@@ -1032,6 +1046,7 @@ function odaListesi_(kitap, odalar, katalog, son, basla, egitim) {
     teacherContent: true, // Site, eğitmenden eğitim içeriğini buna göre ister.
     checkByMail: true, // Site, e-postayla başvuru kontrolünü buna göre gösterir.
     messages: true, // Site, organizatöre mesaj yazma bölümünü buna göre gösterir.
+    move: true, // Yedekteki veya eğitmensiz odadaki katılımcı, yeri olan başka bir eğitime geçebilir.
     openByMail: true, // Site, kodunu kaybeden katılımcıya başvurusunu e-posta ve adıyla açtırır.
     confirmHours,
     restartedAt,
@@ -1060,7 +1075,8 @@ function kisi_(kitap, istek, mevcutPosta) {
   if (egitmen || kayitli('Katılımcılar')) {
     return {code: 'DUPLICATE', error: 'Bu e-posta adresiyle ' + (egitmen ? 'veya aynı ad ve fotoğrafla zaten bir eğitmen' : 'zaten bir katılımcı') +
       ' başvurusu var. Bir kişi yalnızca bir odaya, eğitmen veya katılımcı olarak başvurabilir. ' +
-      'Odanızı değiştirmek için önce o başvuruyu silin.'};
+      'Odanızı değiştirmek için önce o başvuruyu silin.' +
+      (egitmen ? '' : ' Yedek listedeyseniz silmeden, o başvurunuzu açıp yeri olan başka bir eğitime geçebilirsiniz.')};
   }
   return {ad, posta};
 }
@@ -1079,7 +1095,7 @@ function doPost(e) {
     if (e.postData.contents.length > 35000) return yanit_({error: 'Başvuru çok büyük.'});
     const istek = JSON.parse(e.postData.contents);
     const surum = PropertiesService.getScriptProperties().getProperty('TABLO_SURUMU');
-    if (['apply_room', 'update_application', 'cancel_application', 'delete_application', 'confirm_attendance', 'share_link', 'send_message'].includes(istek.action) || surum !== TABLO_SURUMU) {
+    if (['apply_room', 'update_application', 'cancel_application', 'delete_application', 'confirm_attendance', 'share_link', 'send_message', 'move_application'].includes(istek.action) || surum !== TABLO_SURUMU) {
       kilitle();
     }
     return yanit_(islem_(istek, kilitle));

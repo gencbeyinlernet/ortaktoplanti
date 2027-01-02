@@ -20,7 +20,7 @@ function node(tag, value = "") {
 
 async function rpc(name, data = {}) {
   // Kayıt işlemlerini yarıda kesme. Sonucu belirsiz kalır.
-  if (["apply_room", "update_application", "cancel_application", "confirm_attendance", "send_message"].includes(name)) return requestData(name, data);
+  if (["apply_room", "update_application", "cancel_application", "confirm_attendance", "send_message", "move_application"].includes(name)) return requestData(name, data);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -921,6 +921,7 @@ function showApplication(session, application, title) {
   if (session.link === undefined || $("#myLink").value === session.link) $("#myLink").value = link;
   session.link = link;
   $("#edit").hidden = !member || !room.open;
+  updateMove(session, reserve);
   // Eğitmen içeriğini başvurular açıkken yazar veya değiştirir.
   const content = $("#myContent");
   $("#contentForm").hidden = application.content === undefined || (!room.open && !application.content);
@@ -1000,6 +1001,64 @@ $("#makeCert").onclick = async () => {
     button.disabled = false;
     if (currentRoom === session) $("#certResult").textContent = message;
   }
+};
+
+// Yedekteki veya eğitmensiz odadaki katılımcı, yeri olan başka bir eğitime tek adımda geçer.
+function updateMove(session, reserve) {
+  const {room, application} = session;
+  const allowed = room.move && room.open && application.role === "member" && (reserve || !room.teacherCount);
+  const targets = !allowed ? [] : rooms.filter(item => item.id !== room.id && item.open && !item.teacherOnly && item.memberCount < capacity);
+  // Eğitmeni olan odalar önce gelir.
+  targets.sort((a, b) => Boolean(b.teacherCount) - Boolean(a.teacherCount));
+  const select = $("#moveTo");
+  const chosen = session.moving ? select.value : "";
+  session.moving = true;
+  const first = node("option", "Eğitim seçin");
+  first.value = "";
+  select.replaceChildren(first, ...targets.map(item => {
+    const option = node("option", item.title + " · " + (capacity - item.memberCount) + " yer" + (item.teacherCount ? "" : " · eğitmen bekleniyor"));
+    option.value = item.id;
+    return option;
+  }));
+  select.value = targets.some(item => item.id === chosen) ? chosen : "";
+  $("#moveForm").hidden = !targets.length;
+  $("#moveHint").textContent = reserve
+    ? "Yeni eğitimde yeriniz hemen ayrılır, buradaki yedek sıranız silinir. Geçmezseniz sıranız korunur."
+    : "Bu odada henüz eğitmen yok. Yeni eğitimde yeriniz hemen ayrılır, buradaki başvurunuz kapanır.";
+}
+$("#moveForm").onsubmit = async event => {
+  event.preventDefault();
+  const session = currentRoom;
+  const target = rooms.find(item => item.id === $("#moveTo").value);
+  if (!session || session.submitting || !target) return;
+  if (!confirm("“" + target.title + "” eğitimine geçiyorsunuz. Buradaki sıranız silinecek ve geri alınamaz. Onaylıyor musunuz?")) return;
+  const {room, application} = session;
+  session.submitting = $("#moveButton").disabled = true;
+  $("#moveResult").textContent = "Geçiş yapılıyor…";
+  let message = "";
+  try {
+    const moved = await rpc("move_application", {rid: room.id, code: application.code, to: target.id});
+    saveCode(room.id);
+    saveCode(target.id, moved.code);
+    room.memberCount = moved.memberCount;
+    target.memberCount++;
+    updateCard(room);
+    updateCard(target);
+    renderRanking();
+    if (currentRoom === session && dialog.open) await openRoom(target, "member");
+  } catch (error) {
+    message = error.message;
+    // Yanıt yolda kaybolduysa geçiş yapılmış olabilir. Başvuru yeni odada aranır.
+    const moved = !error.refused && target.hasCodes && await readApplication(target, application.code).catch(() => null);
+    if (moved) {
+      message = "";
+      saveCode(room.id);
+      saveCode(target.id, application.code);
+      if (currentRoom === session && dialog.open) await openRoom(target, "member");
+    }
+  }
+  session.submitting = $("#moveButton").disabled = false;
+  $("#moveResult").textContent = message;
 };
 
 async function answerAttendance(attending) {
@@ -1289,7 +1348,7 @@ async function openRoom(room, submittedRole) {
   }
   if (submittedRole && room.hasCodes) $("#nextStep").textContent += " Başvuru kodunuz: " + codes[room.id];
   $("#confirmResult").textContent = "";
-  $("#contentResult").textContent = $("#linkResult").textContent = "";
+  $("#moveResult").textContent = $("#contentResult").textContent = $("#linkResult").textContent = "";
   $("#cancelBox").hidden = true;
   if (room.confirmHours) $("#confirmHours").textContent = room.confirmHours;
   for (const button of document.querySelectorAll(".findOld")) button.hidden = !room.checkByMail;

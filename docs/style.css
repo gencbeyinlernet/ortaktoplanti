@@ -655,7 +655,10 @@ progress::-moz-progress-bar { background: var(--fill,#17887f) }
 #room #choiceNote { margin: 0 0 9px }
 #contentForm { margin-top: 18px }
 #linkForm { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid #146a6733; border-radius: 16px; background: #eef7f4 }
-#contentForm label, #linkForm label { font-size: .86rem; font-weight: 750 }
+#moveForm { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid #c99a3d66; border-radius: 16px; background: #fdf6e7 }
+#moveForm .primary { width: 100% }
+#room #moveForm .hint { margin: 6px 0 0 }
+#contentForm label, #linkForm label, #moveForm label { font-size: .86rem; font-weight: 750 }
 #myLink { font-size: 1rem; margin: 8px 0 0; background: white }
 #room #linkForm .hint { margin: 8px 0 0 }
 #cert { margin-top: 18px; padding: 16px 18px 18px; border: 1px solid #c99a4b66; border-radius: 16px; background: #fdfaf3 }
